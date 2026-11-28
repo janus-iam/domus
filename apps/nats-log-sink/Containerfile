@@ -1,0 +1,31 @@
+# Single image for Domus NATS log sinks.
+# Select the consumer with KIND=ALERTS_EVENT | ALERTS_ADMIN.
+#
+# Build (from monorepo root):
+#   podman build -f apps/nats-log-sink/Containerfile -t domus-nats-log-sink .
+#
+# Run:
+#   podman run --rm -e KIND=ALERTS_EVENT -e NATS_URL=nats://nats:4222 domus-nats-log-sink
+
+FROM oven/bun:1 AS builder
+WORKDIR /app
+
+COPY . .
+RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
+
+ENV NODE_ENV=production
+RUN cd apps/nats-log-sink && bun run build
+
+FROM oven/bun:1 AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+
+COPY --from=builder /app/package.json /app/bun.lock /app/bunfig.toml ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/packages/config ./packages/config
+COPY --from=builder /app/apps/nats-log-sink ./apps/nats-log-sink
+
+WORKDIR /app/apps/nats-log-sink
+
+# KIND is required at runtime (ALERTS_EVENT | ALERTS_ADMIN)
+CMD ["bun", "dist/index.mjs"]

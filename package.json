@@ -27,6 +27,10 @@
     "check-types": "turbo run check-types",
     "dev:web": "turbo run dev -F web --",
     "dev:server": "turbo run dev -F server --",
+    "dev:nats-log-sink": "turbo run dev -F nats-log-sink --",
+    "check-types:nats-log-sink": "turbo run check-types -F nats-log-sink --",
+    "build:nats-log-sink": "turbo run build -F nats-log-sink --",
+
     "db:push": "turbo run db:push -F @janus-iam/db --",
     "db:studio": "turbo run db:studio -F @janus-iam/db --",
     "db:generate": "turbo run db:generate -F @janus-iam/db --",
