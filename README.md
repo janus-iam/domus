@@ -85,14 +85,14 @@ Run standalone Node/Bun tools that use Varlock from the owning app directory so 
 
 ## Deployment
 
-### Docker Compose
+### Podman / Docker Compose
 
-- Target: web + server
-- Config: `docker-compose.yml` (app Dockerfiles live in `apps/*/Dockerfile`)
-- Build images: bun run docker:build
-- Start: bun run docker:up
-- Logs: bun run docker:logs
-- Stop: bun run docker:down
+- Target: web + server (+ optional `nats-event-handler` via its own Containerfile)
+- Config: `docker-compose.yml` (app Containerfiles live in `apps/*/Containerfile`)
+- Build images: `bun run podman:build`
+- Start: `bun run podman:up`
+- Logs: `bun run podman:logs`
+- Stop: `bun run podman:down`
 
 Environment variables are read from each app's `.env` file (baked into web builds for public variables) and overridden in `docker-compose.yml` for container networking.
 
@@ -128,10 +128,10 @@ janus-iam/domus/
 - `bun run db:migrate`: Run database migrations
 - `bun run db:studio`: Open database studio UI
 - `bun run check`: Run Oxlint and Oxfmt
-- `bun run docker:build`: Build the Docker Compose images
-- `bun run docker:up`: Build and start the Docker Compose stack
-- `bun run docker:logs`: Tail logs from the Docker Compose stack
-- `bun run docker:down`: Stop the Docker Compose stack
+- `bun run podman:build`: Build the Compose images
+- `bun run podman:up`: Build and start the Compose stack
+- `bun run podman:logs`: Tail logs from the Compose stack
+- `bun run podman:down`: Stop the Compose stack
 
 ## Better Auth Schema Generation
 
