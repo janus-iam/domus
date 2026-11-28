@@ -1,17 +1,35 @@
-name: Build and Deploy Server
+name: Build and Push Images
+
 on:
   push:
     branches:
-      - main
+      - v2
     paths:
+      - "apps/web/**"
       - "apps/server/**"
-      - "packages/db/**"
-      - "packages/auth/**"
+      - "apps/nats-event-handler/**"
+      - "packages/**"
+      - "package.json"
+      - "bun.lock"
+      - ".github/workflows/build.yml"
   workflow_dispatch:
 
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: web
+            file: apps/web/Containerfile
+            image: domus-web
+          - app: server
+            file: apps/server/Containerfile
+            image: domus-server
+          - app: nats-event-handler
+            file: apps/nats-event-handler/Containerfile
+            image: domus-nats-event-handler
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -28,11 +46,35 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      # Tags: branch name, short sha, and latest on the default branch.
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ secrets.DOCKERHUB_USERNAME }}/${{ matrix.image }}
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      # web/server Containerfiles mount BuildKit secrets web_env + server_env
+      # (compose uses apps/*/.env). CI provides empty mounts so install/build
+      # can run; bake runtime config at deploy time, not in the image.
+      # Prod URLs: web https://domus.getjanus.eu → API https://b.domus.getjanus.eu
+      # (VITE_SERVER_URL is baked into the web image; CORS_ORIGIN / BETTER_AUTH_URL
+      # are runtime on the server).
+      # nats-event-handler: single image; set KIND=ALERTS_EVENT|ALERTS_ADMIN at runtime.
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
           push: true
-          tags: ${{ secrets.DOCKER_IMAGE }}:${{ secrets.DOCKER_TAG }}
-          platforms: linux/arm64/v8
-          file: apps/server/Containerfile
           context: .
+          file: ${{ matrix.file }}
+          platforms: linux/arm64/v8
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            VITE_SERVER_URL=${{ vars.VITE_SERVER_URL || 'https://b.domus.getjanus.eu' }}
+          secrets: |
+            web_env=
+            server_env=
