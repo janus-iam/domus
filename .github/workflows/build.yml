@@ -60,6 +60,9 @@ jobs:
       # web/server Containerfiles mount BuildKit secrets web_env + server_env
       # (compose uses apps/*/.env). CI provides empty mounts so install/build
       # can run; bake runtime config at deploy time, not in the image.
+      # Prod URLs: web https://domus.getjanus.eu → API https://b.domus.getjanus.eu
+      # (VITE_SERVER_URL is baked into the web image; CORS_ORIGIN / BETTER_AUTH_URL
+      # are runtime on the server).
       # nats-event-handler: single image; set KIND=ALERTS_EVENT|ALERTS_ADMIN at runtime.
       - name: Build and push
         uses: docker/build-push-action@v7
@@ -71,7 +74,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            VITE_SERVER_URL=${{ vars.VITE_SERVER_URL || 'http://localhost:3000' }}
+            VITE_SERVER_URL=${{ vars.VITE_SERVER_URL || 'https://b.domus.getjanus.eu' }}
           secrets: |
             web_env=
             server_env=
