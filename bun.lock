@@ -21,7 +21,7 @@
       "name": "nats-log-sink",
       "dependencies": {
         "nats": "^2.29.3",
-        "zod": "catalog:",
+        "varlock": "catalog:",
       },
       "devDependencies": {
         "@janus-iam/config": "workspace:*",

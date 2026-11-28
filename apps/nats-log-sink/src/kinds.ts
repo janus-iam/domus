@@ -26,7 +26,3 @@ export const KIND_DEFAULTS: Record<Kind, KindDefaults> = {
     consumer: "domus-log-sink-alerts-admin",
   },
 };
-
-export function isKind(value: string): value is Kind {
-  return (KINDS as readonly string[]).includes(value);
-}

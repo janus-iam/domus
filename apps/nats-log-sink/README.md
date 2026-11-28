@@ -11,35 +11,28 @@ Defaults match [nats-clickhouse-ingestion](https://github.com/janus-iam/nats-cli
 
 This worker does **not** write to ClickHouse — it only logs and ACKs.
 
-## Local
+## Environment (Varlock)
+
+Schema lives in `.env.schema` (same pattern as `apps/server` / `apps/web`). Types are generated to `src/env.ts` on install / `bun run env:generate`.
 
 ```bash
 # from monorepo root
 bun install
-cp apps/nats-log-sink/.env.example apps/nats-log-sink/.env
+bun run env:generate
 
-# user events (JA-22)
+# set KIND (and any secrets) via process env, .env, or .env.local
 KIND=ALERTS_EVENT bun run --cwd apps/nats-log-sink start:alerts-event
-
-# admin events (JA-23)
 KIND=ALERTS_ADMIN bun run --cwd apps/nats-log-sink start:alerts-admin
-
-# or via turbo
-bun run dev:nats-log-sink
 ```
-
-## Environment
 
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `KIND` | yes | `ALERTS_EVENT` or `ALERTS_ADMIN` |
-| `NATS_URL` | no | NATS server URL (default `nats://127.0.0.1:4222`) |
-| `NATS_USER` / `NATS_PASS` | no | Username/password auth (both or neither) |
+| `NATS_URL` | no | Default `nats://127.0.0.1:4222` |
+| `NATS_USER` / `NATS_PASS` | no | Username/password (both or neither) |
 | `NATS_TOKEN` | no | Token auth |
 | `NATS_CREDS` | no | Path to a NATS `.creds` file |
-| `NATS_STREAM` | no | Override JetStream stream name |
-| `NATS_FILTER` | no | Override subject filter |
-| `NATS_CONSUMER` | no | Override durable consumer name |
+| `NATS_STREAM` / `NATS_FILTER` / `NATS_CONSUMER` | no | Override JetStream defaults |
 
 ## Container
 
@@ -50,17 +43,13 @@ podman run --rm \
   -e KIND=ALERTS_EVENT \
   -e NATS_URL=nats://nats:4222 \
   domus-nats-log-sink
-
-podman run --rm \
-  -e KIND=ALERTS_ADMIN \
-  -e NATS_URL=nats://nats:4222 \
-  domus-nats-log-sink
 ```
 
 ## Scripts
 
 | Script | Purpose |
 |--------|---------|
+| `bun run env:generate` | Regenerate `src/env.ts` from `.env.schema` |
 | `bun run dev` | Watch mode |
 | `bun run build` | Emit `dist/index.mjs` |
 | `bun run check-types` | `tsc --noEmit` |

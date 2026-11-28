@@ -9,11 +9,12 @@
     "dev": "bun run --watch src/index.ts",
     "start": "bun run dist/index.mjs",
     "start:alerts-event": "KIND=ALERTS_EVENT bun run src/index.ts",
-    "start:alerts-admin": "KIND=ALERTS_ADMIN bun run src/index.ts"
+    "start:alerts-admin": "KIND=ALERTS_ADMIN bun run src/index.ts",
+    "env:generate": "varlock codegen"
   },
   "dependencies": {
     "nats": "^2.29.3",
-    "zod": "catalog:"
+    "varlock": "catalog:"
   },
   "devDependencies": {
     "@janus-iam/config": "workspace:*",
