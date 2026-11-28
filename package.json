@@ -41,8 +41,11 @@
     "db:down": "podman compose down postgres",
     "podman:build": "podman compose build",
     "podman:up": "podman compose up -d --build",
+    "podman:up:events": "podman compose --profile events up -d --build",
     "podman:down": "podman compose down",
     "podman:logs": "podman compose logs -f",
+    "podman:logs:events": "podman compose --profile events logs -f nats keycloak nats-event-handler-alerts-event nats-event-handler-alerts-admin",
+
     "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./apps/nats-event-handler/ && varlock codegen --path ./packages/db/",
     "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./apps/nats-event-handler/ && varlock codegen --path ./packages/db/",
     "auth:generate": "cd apps/server && bun run auth:generate",

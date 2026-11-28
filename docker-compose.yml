@@ -78,8 +78,175 @@ services:
       retries: 5
     restart: unless-stopped
 
+  # --- Events profile: NATS JetStream + Keycloak/KETE + alert handlers ---
+  # Inspired by janus-iam/nats-clickhouse-ingestion and newtondotcom/cloud-ops
+  # (ansible/as9/keycloak). Start with: podman compose --profile events up -d --build
+
+  nats:
+    profiles: ["events"]
+    image: nats:2.15-alpine@sha256:558394a23dd3c36f2d3a64b51865fd09908010e80a542cea5e75c2af543ed62a
+    container_name: janus-iam-domus-nats
+    command:
+      - "--jetstream"
+      - "--store_dir=/data"
+      - "--http_port=8222"
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    volumes:
+      - janus_iam_domus_nats_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8222/varz || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+    restart: unless-stopped
+
+  # 4 streams: ARCHIVE|ALERTS × user EVENT | admin ADMIN_EVENT
+  nats-setup:
+    profiles: ["events"]
+    image: natsio/nats-box:0.20.2@sha256:5162fca0f56ebe6f78e612e1ded143ce978e088393476033020e6251358dba6f
+    container_name: janus-iam-domus-nats-setup
+    depends_on:
+      nats:
+        condition: service_healthy
+    restart: "no"
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        set -e
+        create_stream() {
+          name="$$1"
+          subjects="$$2"
+          if nats -s nats://nats:4222 stream info "$${name}" >/dev/null 2>&1; then
+            echo "Stream $${name} already exists"
+            return 0
+          fi
+          nats -s nats://nats:4222 stream add "$${name}" \
+            --subjects "$${subjects}" \
+            --storage file \
+            --replicas 1 \
+            --retention limits \
+            --max-age 7d \
+            --max-bytes 1GB \
+            --discard old \
+            --defaults
+          echo "Stream $${name} created"
+        }
+        create_stream KEYCLOAK_ARCHIVE_EVENTS "keycloak.archive.event.>"
+        create_stream KEYCLOAK_ARCHIVE_ADMIN_EVENTS "keycloak.archive.admin-event.>"
+        create_stream KEYCLOAK_ALERTS_EVENTS "keycloak.alerts.event.>"
+        create_stream KEYCLOAK_ALERTS_ADMIN_EVENTS "keycloak.alerts.admin-event.>"
+
+  keycloak-db:
+    profiles: ["events"]
+    image: postgres:18
+    container_name: janus-iam-domus-keycloak-db
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KC_DB_PASSWORD:-keycloak}
+    volumes:
+      - janus_iam_domus_keycloak_db_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
+  # Janus Keycloak image with KETE (same routing as cloud-ops)
+  keycloak:
+    profiles: ["events"]
+    image: newtondotcom/janus-keycloak:26.8.2@sha256:59c4ff5bdd2e6c32213f75a7759df2d7414217cf6c4d94957cf5c60a74ce0586
+    container_name: janus-iam-domus-keycloak
+    command: ["start-dev"]
+    ports:
+      - "8080:8080"
+      # Keycloak management (health/metrics)
+      - "9001:9000"
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD:-keycloak}
+      KC_HOSTNAME: localhost
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_BOOTSTRAP_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_BOOTSTRAP_ADMIN_PASSWORD:-admin}
+      # KETE → NATS JetStream (cloud-ops / nats-clickhouse-ingestion)
+      # $${...} keeps the KETE template literal (Compose would otherwise expand it)
+      kete.routes.archive.destination.kind: nats-jetstream
+      kete.routes.archive.destination.servers: nats://nats:4222
+      kete.routes.archive.destination.subject: keycloak.archive.$${kindKebabCase}.events
+      kete.routes.archive.destination.stream: KEYCLOAK_ARCHIVE_EVENTS
+      kete.routes.archive.destination.authentication-method: none
+      kete.routes.alerts.destination.kind: nats-jetstream
+      kete.routes.alerts.destination.servers: nats://nats:4222
+      kete.routes.alerts.destination.subject: keycloak.alerts.$${kindKebabCase}.events
+      kete.routes.alerts.destination.stream: KEYCLOAK_ALERTS_EVENTS
+      kete.routes.alerts.destination.authentication-method: none
+      kete.support-the-project-message: "false"
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+      nats-setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "[ -f /tmp/HealthCheck.java ] || echo 'public class HealthCheck { public static void main(String[] args) throws java.lang.Throwable { System.exit(java.net.HttpURLConnection.HTTP_OK == ((java.net.HttpURLConnection)new java.net.URL(args[0]).openConnection()).getResponseCode() ? 0 : 1); } }' > /tmp/HealthCheck.java && java /tmp/HealthCheck.java http://localhost:9000/health/ready",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    restart: unless-stopped
+
+  nats-event-handler-alerts-event:
+    profiles: ["events"]
+    build:
+      context: .
+      dockerfile: apps/nats-event-handler/Containerfile
+    container_name: janus-iam-domus-nats-handler-alerts-event
+    environment:
+      KIND: ALERTS_EVENT
+      NATS_URL: nats://nats:4222
+      NODE_ENV: production
+    depends_on:
+      nats-setup:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_started
+    restart: unless-stopped
+
+  nats-event-handler-alerts-admin:
+    profiles: ["events"]
+    build:
+      context: .
+      dockerfile: apps/nats-event-handler/Containerfile
+    container_name: janus-iam-domus-nats-handler-alerts-admin
+    environment:
+      KIND: ALERTS_ADMIN
+      NATS_URL: nats://nats:4222
+      NODE_ENV: production
+    depends_on:
+      nats-setup:
+        condition: service_completed_successfully
+      keycloak:
+        condition: service_started
+    restart: unless-stopped
+
 volumes:
   janus_iam_domus_postgres_data:
+  janus_iam_domus_nats_data:
+  janus_iam_domus_keycloak_db_data:
 
 # BuildKit makes these available only while install/build commands run.
 secrets:

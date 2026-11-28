@@ -87,7 +87,7 @@ Run standalone Node/Bun tools that use Varlock from the owning app directory so 
 
 ### Podman / Docker Compose
 
-- Target: web + server (+ optional `nats-event-handler` via its own Containerfile)
+- Target: web + server
 - Config: `docker-compose.yml` (app Containerfiles live in `apps/*/Containerfile`)
 - Build images: `bun run podman:build`
 - Start: `bun run podman:up`
@@ -95,6 +95,21 @@ Run standalone Node/Bun tools that use Varlock from the owning app directory so 
 - Stop: `bun run podman:down`
 
 Environment variables are read from each app's `.env` file (baked into web builds for public variables) and overridden in `docker-compose.yml` for container networking.
+
+#### Events profile (NATS JetStream + Keycloak/KETE)
+
+Optional stack aligned with [nats-clickhouse-ingestion](https://github.com/janus-iam/nats-clickhouse-ingestion) and [cloud-ops Keycloak](https://github.com/newtondotcom/cloud-ops/blob/main/ansible/as9/keycloak/compose.yml):
+
+- NATS JetStream + 4 streams (`KEYCLOAK_ARCHIVE_*`, `KEYCLOAK_ALERTS_*`)
+- `newtondotcom/janus-keycloak` with KETE → NATS routes
+- Two `nats-event-handler` replicas (`KIND=ALERTS_EVENT` / `ALERTS_ADMIN`) logging alerts to stdout
+
+```bash
+bun run podman:up:events
+bun run podman:logs:events
+```
+
+Defaults: Keycloak admin `admin`/`admin` on http://localhost:8080, NATS on `4222`, monitoring `8222`.
 
 For more details, see the guide on [Deploying with Docker Compose](https://www.better-t-stack.dev/docs/guides/docker).
 
@@ -130,7 +145,9 @@ janus-iam/domus/
 - `bun run check`: Run Oxlint and Oxfmt
 - `bun run podman:build`: Build the Compose images
 - `bun run podman:up`: Build and start the Compose stack
+- `bun run podman:up:events`: Start stack including NATS + Keycloak/KETE + alert handlers
 - `bun run podman:logs`: Tail logs from the Compose stack
+- `bun run podman:logs:events`: Tail NATS / Keycloak / alert handler logs
 - `bun run podman:down`: Stop the Compose stack
 
 ## Better Auth Schema Generation
