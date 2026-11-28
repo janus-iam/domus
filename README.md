@@ -85,14 +85,14 @@ Run standalone Node/Bun tools that use Varlock from the owning app directory so 
 
 ## Deployment
 
-### Podman / Docker Compose
+### Docker Compose
 
 - Target: web + server
 - Config: `docker-compose.yml` (app Containerfiles live in `apps/*/Containerfile`)
-- Build images: `bun run podman:build`
-- Start: `bun run podman:up`
-- Logs: `bun run podman:logs`
-- Stop: `bun run podman:down`
+- Build images: `bun run docker:build`
+- Start: `bun run docker:up`
+- Logs: `bun run docker:logs`
+- Stop: `bun run docker:down`
 
 Environment variables are read from each app's `.env` file (baked into web builds for public variables) and overridden in `docker-compose.yml` for container networking.
 
@@ -105,8 +105,8 @@ Optional stack aligned with [nats-clickhouse-ingestion](https://github.com/janus
 - Two `nats-event-handler` replicas (`KIND=ALERTS_EVENT` / `ALERTS_ADMIN`) logging alerts to stdout
 
 ```bash
-bun run podman:up:events
-bun run podman:logs:events
+bun run docker:up:events
+bun run docker:logs:events
 ```
 
 Defaults: Keycloak admin `admin`/`admin` on http://localhost:8080, NATS on `4222`, monitoring `8222`.
@@ -143,12 +143,12 @@ janus-iam/domus/
 - `bun run db:migrate`: Run database migrations
 - `bun run db:studio`: Open database studio UI
 - `bun run check`: Run Oxlint and Oxfmt
-- `bun run podman:build`: Build the Compose images
-- `bun run podman:up`: Build and start the Compose stack
-- `bun run podman:up:events`: Start stack including NATS + Keycloak/KETE + alert handlers
-- `bun run podman:logs`: Tail logs from the Compose stack
-- `bun run podman:logs:events`: Tail NATS / Keycloak / alert handler logs
-- `bun run podman:down`: Stop the Compose stack
+- `bun run docker:build`: Build the Compose images
+- `bun run docker:up`: Build and start the Compose stack
+- `bun run docker:up:events`: Start stack including NATS + Keycloak/KETE + alert handlers
+- `bun run docker:logs`: Tail logs from the Compose stack
+- `bun run docker:logs:events`: Tail NATS / Keycloak / alert handler logs
+- `bun run docker:down`: Stop the Compose stack
 
 ## Better Auth Schema Generation
 

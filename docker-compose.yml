@@ -80,7 +80,7 @@ services:
 
   # --- Events profile: NATS JetStream + Keycloak/KETE + alert handlers ---
   # Inspired by janus-iam/nats-clickhouse-ingestion and newtondotcom/cloud-ops
-  # (ansible/as9/keycloak). Start with: podman compose --profile events up -d --build
+  # (ansible/as9/keycloak). Start with: docker compose --profile events up -d --build
 
   nats:
     profiles: ["events"]

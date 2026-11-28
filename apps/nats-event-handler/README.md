@@ -39,9 +39,9 @@ KIND=ALERTS_ADMIN bun run --cwd apps/nats-event-handler start:alerts-admin
 Standalone image:
 
 ```bash
-podman build -f apps/nats-event-handler/Containerfile -t domus-nats-event-handler .
+docker build -f apps/nats-event-handler/Containerfile -t domus-nats-event-handler .
 
-podman run --rm \
+docker run --rm \
   -e KIND=ALERTS_EVENT \
   -e NATS_URL=nats://nats:4222 \
   domus-nats-event-handler
@@ -50,8 +50,8 @@ podman run --rm \
 Full local events stack (NATS JetStream + Keycloak/KETE + both handlers), from monorepo root:
 
 ```bash
-bun run podman:up:events
-bun run podman:logs:events
+bun run docker:up:events
+bun run docker:logs:events
 ```
 
 Keycloak publishes to the same subjects/streams as cloud-ops / nats-clickhouse-ingestion. This app only consumes the **ALERTS_*** streams.

@@ -2,10 +2,10 @@
 # Select the consumer with KIND=ALERTS_EVENT | ALERTS_ADMIN.
 #
 # Build (from monorepo root):
-#   podman build -f apps/nats-event-handler/Containerfile -t domus-nats-event-handler .
+#   docker build -f apps/nats-event-handler/Containerfile -t domus-nats-event-handler .
 #
 # Run:
-#   podman run --rm -e KIND=ALERTS_EVENT -e NATS_URL=nats://nats:4222 domus-nats-event-handler
+#   docker run --rm -e KIND=ALERTS_EVENT -e NATS_URL=nats://nats:4222 domus-nats-event-handler
 
 FROM oven/bun:1 AS builder
 WORKDIR /app
