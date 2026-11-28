@@ -9,7 +9,7 @@ async function main() {
 
   const opts: ConnectionOptions = {
     servers: config.natsUrl,
-    name: `domus-nats-log-sink-${config.kind}`,
+    name: `domus-nats-event-handler-${config.kind}`,
   };
 
   if (config.natsToken) {

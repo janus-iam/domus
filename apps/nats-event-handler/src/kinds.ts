@@ -18,11 +18,11 @@ export const KIND_DEFAULTS: Record<Kind, KindDefaults> = {
   ALERTS_EVENT: {
     stream: "KEYCLOAK_ALERTS_EVENTS",
     filter: "keycloak.alerts.event.>",
-    consumer: "domus-log-sink-alerts-event",
+    consumer: "domus-nats-event-handler-alerts-event",
   },
   ALERTS_ADMIN: {
     stream: "KEYCLOAK_ALERTS_ADMIN_EVENTS",
     filter: "keycloak.alerts.admin-event.>",
-    consumer: "domus-log-sink-alerts-admin",
+    consumer: "domus-nats-event-handler-alerts-admin",
   },
 };

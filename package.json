@@ -27,9 +27,9 @@
     "check-types": "turbo run check-types",
     "dev:web": "turbo run dev -F web --",
     "dev:server": "turbo run dev -F server --",
-    "dev:nats-log-sink": "turbo run dev -F nats-log-sink --",
-    "check-types:nats-log-sink": "turbo run check-types -F nats-log-sink --",
-    "build:nats-log-sink": "turbo run build -F nats-log-sink --",
+    "dev:nats-event-handler": "turbo run dev -F nats-event-handler --",
+    "check-types:nats-event-handler": "turbo run check-types -F nats-event-handler --",
+    "build:nats-event-handler": "turbo run build -F nats-event-handler --",
 
     "db:push": "turbo run db:push -F @janus-iam/db --",
     "db:studio": "turbo run db:studio -F @janus-iam/db --",
@@ -43,8 +43,8 @@
     "podman:up": "podman compose up -d --build",
     "podman:down": "podman compose down",
     "podman:logs": "podman compose logs -f",
-    "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./apps/nats-log-sink/ && varlock codegen --path ./packages/db/",
-    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./apps/nats-log-sink/ && varlock codegen --path ./packages/db/",
+    "env:generate": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./apps/nats-event-handler/ && varlock codegen --path ./packages/db/",
+    "postinstall": "varlock codegen --path ./apps/web/ && varlock codegen --path ./apps/server/ && varlock codegen --path ./apps/nats-event-handler/ && varlock codegen --path ./packages/db/",
     "auth:generate": "cd apps/server && bun run auth:generate",
     "check": "oxlint && oxfmt --write"
   },

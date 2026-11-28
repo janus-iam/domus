@@ -17,8 +17,8 @@
         "varlock": "catalog:",
       },
     },
-    "apps/nats-log-sink": {
-      "name": "nats-log-sink",
+    "apps/nats-event-handler": {
+      "name": "nats-event-handler",
       "dependencies": {
         "nats": "^2.29.3",
         "varlock": "catalog:",
@@ -888,7 +888,7 @@
 
     "nats": ["nats@2.29.3", "", { "dependencies": { "nkeys.js": "1.1.0" } }, "sha512-tOQCRCwC74DgBTk4pWZ9V45sk4d7peoE2njVprMRCBXrhJ5q5cYM7i6W+Uvw2qUrcfOSnuisrX7bEx3b3Wx4QA=="],
 
-    "nats-log-sink": ["nats-log-sink@workspace:apps/nats-log-sink"],
+    "nats-event-handler": ["nats-event-handler@workspace:apps/nats-event-handler"],
 
     "next-themes": ["next-themes@0.4.6", "", { "peerDependencies": { "react": "^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc", "react-dom": "^16.8 || ^17 || ^18 || ^19 || ^19.0.0-rc" } }, "sha512-pZvgD5L0IEvX5/9GWyHMf3m8BKiVQwsCMHfoFosXtXBMnaS0ZnIJ9ST4b4NqLVKDEm8QBxoNNGNaBv2JNF6XNA=="],
 

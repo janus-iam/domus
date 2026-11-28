@@ -1,11 +1,11 @@
-# nats-log-sink
+# nats-event-handler
 
 Log-only NATS JetStream consumers for Keycloak **alert** streams. One binary; `KIND` selects which stream to sink to stdout as structured JSON.
 
 | KIND | Default stream | Default filter | Default durable |
 |------|----------------|----------------|-----------------|
-| `ALERTS_EVENT` | `KEYCLOAK_ALERTS_EVENTS` | `keycloak.alerts.event.>` | `domus-log-sink-alerts-event` |
-| `ALERTS_ADMIN` | `KEYCLOAK_ALERTS_ADMIN_EVENTS` | `keycloak.alerts.admin-event.>` | `domus-log-sink-alerts-admin` |
+| `ALERTS_EVENT` | `KEYCLOAK_ALERTS_EVENTS` | `keycloak.alerts.event.>` | `domus-nats-event-handler-alerts-event` |
+| `ALERTS_ADMIN` | `KEYCLOAK_ALERTS_ADMIN_EVENTS` | `keycloak.alerts.admin-event.>` | `domus-nats-event-handler-alerts-admin` |
 
 Defaults match [nats-clickhouse-ingestion](https://github.com/janus-iam/nats-clickhouse-ingestion) (KETE subjects). Override with `NATS_STREAM` / `NATS_FILTER` / `NATS_CONSUMER` if your cluster uses different names.
 
@@ -21,8 +21,8 @@ bun install
 bun run env:generate
 
 # set KIND (and any secrets) via process env, .env, or .env.local
-KIND=ALERTS_EVENT bun run --cwd apps/nats-log-sink start:alerts-event
-KIND=ALERTS_ADMIN bun run --cwd apps/nats-log-sink start:alerts-admin
+KIND=ALERTS_EVENT bun run --cwd apps/nats-event-handler start:alerts-event
+KIND=ALERTS_ADMIN bun run --cwd apps/nats-event-handler start:alerts-admin
 ```
 
 | Variable | Required | Description |
@@ -37,12 +37,12 @@ KIND=ALERTS_ADMIN bun run --cwd apps/nats-log-sink start:alerts-admin
 ## Container
 
 ```bash
-podman build -f apps/nats-log-sink/Containerfile -t domus-nats-log-sink .
+podman build -f apps/nats-event-handler/Containerfile -t domus-nats-event-handler .
 
 podman run --rm \
   -e KIND=ALERTS_EVENT \
   -e NATS_URL=nats://nats:4222 \
-  domus-nats-log-sink
+  domus-nats-event-handler
 ```
 
 ## Scripts
