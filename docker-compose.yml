@@ -29,7 +29,7 @@ services:
     restart: unless-stopped
 
   postgres:
-    image: postgres:18
+    image: postgres:19
     container_name: janus-iam-domus-postgres
     environment:
       POSTGRES_DB: domus
@@ -181,12 +181,11 @@ services:
     profiles: ["events"]
     build:
       context: .
-      dockerfile: apps/nats-event-handler/Containerfile
+      dockerfile: crates/nats-event-handler/Containerfile
     container_name: janus-iam-domus-nats-handler-alerts-event
     environment:
       KIND: ALERTS_EVENT
       NATS_URL: nats://nats:4222
-      NODE_ENV: production
     depends_on:
       nats-setup:
         condition: service_completed_successfully
@@ -198,12 +197,11 @@ services:
     profiles: ["events"]
     build:
       context: .
-      dockerfile: apps/nats-event-handler/Containerfile
+      dockerfile: crates/nats-event-handler/Containerfile
     container_name: janus-iam-domus-nats-handler-alerts-admin
     environment:
       KIND: ALERTS_ADMIN
       NATS_URL: nats://nats:4222
-      NODE_ENV: production
     depends_on:
       nats-setup:
         condition: service_completed_successfully

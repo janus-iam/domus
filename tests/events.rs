@@ -106,7 +106,7 @@ async fn clickhouse_failure_renders_error_cleanly(app: Application) -> laravel::
         .assert_inertia()
         .component("Events")
         .has_count("rows", 0)
-        .has("error");
+        .equals("error", "Unable to load events right now. Please try again later.");
 
     Ok(())
 }

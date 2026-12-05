@@ -1,17 +1,16 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-    <head>
-        <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>Janus Domus</title>
-        <meta name="description" content="Janus Domus is a web application" />
-        <link rel="icon" href="/favicon.ico" />
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Janus Domus</title>
+    <meta name="description" content="Janus Domus is a web application" />
+    <link rel="icon" href="/favicon.ico" />
 
-        {{ vite_react_refresh() }}
-        {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx") }}
-        {{ inertia_head }}
-    </head>
-    <body class="antialiased">
-        {{ inertia }}
-    </body>
+    {{ vite_react_refresh() }} {{ vite("resources/js/app.tsx", "resources/js/pages/" ~
+    page.component ~ ".tsx") }} {{ inertia_head }}
+  </head>
+  <body class="antialiased">
+    {{ inertia }}
+  </body>
 </html>

@@ -212,3 +212,123 @@ async fn invalid_oauth_state_rejects_callback(app: Application) {
 
     http.assert_nothing_sent();
 }
+
+#[laravel::test]
+async fn unverified_email_matching_existing_user_does_not_link_or_crash(
+    app: Application,
+) -> laravel::Result<()> {
+    let existing = User::factory().create().await?;
+
+    let _http = client::fake()
+        .with(
+            "auth.example.test/realms/domus/protocol/openid-connect/token",
+            json!({ "access_token": "kc-token" }),
+        )
+        .with(
+            "auth.example.test/realms/domus/protocol/openid-connect/userinfo",
+            json!({
+                "sub": "kc-sub-attacker",
+                "username": "attacker",
+                "email": existing.email,
+                "email_verified": false
+            }),
+        )
+        .prevent_stray_requests();
+
+    let redirect = app.get("/auth/keycloak/redirect").await;
+    let parsed = Url::parse(redirect.header("location").unwrap()).unwrap();
+    let state = parsed
+        .query_pairs()
+        .find(|(k, _)| k == "state")
+        .map(|(_, v)| v.into_owned())
+        .unwrap();
+
+    app.get(format!("/auth/keycloak/callback?code=unverified-code&state={state}"))
+        .with_cookies_from(&redirect)
+        .await
+        .assert_redirect_to("/")
+        .assert_guest();
+
+    app.assert_database_count("users", 1).await;
+    let reloaded = User::find(existing.id).await?.expect("user still exists");
+    assert!(reloaded.keycloak_id.is_none());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn verified_email_already_linked_to_another_keycloak_sub_is_rejected(
+    app: Application,
+) -> laravel::Result<()> {
+    let existing = User::factory()
+        .with_keycloak("kc-sub-original")
+        .create()
+        .await?;
+
+    let _http = client::fake()
+        .with(
+            "auth.example.test/realms/domus/protocol/openid-connect/token",
+            json!({ "access_token": "kc-token" }),
+        )
+        .with(
+            "auth.example.test/realms/domus/protocol/openid-connect/userinfo",
+            json!({
+                "sub": "kc-sub-other",
+                "username": "other",
+                "email": existing.email,
+                "email_verified": true
+            }),
+        )
+        .prevent_stray_requests();
+
+    let redirect = app.get("/auth/keycloak/redirect").await;
+    let parsed = Url::parse(redirect.header("location").unwrap()).unwrap();
+    let state = parsed
+        .query_pairs()
+        .find(|(k, _)| k == "state")
+        .map(|(_, v)| v.into_owned())
+        .unwrap();
+
+    app.get(format!("/auth/keycloak/callback?code=conflict-code&state={state}"))
+        .with_cookies_from(&redirect)
+        .await
+        .assert_redirect_to("/")
+        .assert_guest();
+
+    let reloaded = User::find(existing.id).await?.expect("user still exists");
+    assert_eq!(reloaded.keycloak_id.as_deref(), Some("kc-sub-original"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn upstream_token_error_hides_raw_provider_body(app: Application) {
+    let _http = client::fake()
+        .with(
+            "auth.example.test/realms/domus/protocol/openid-connect/token",
+            client::response().status(500).body("internal-keycloak-stack-trace"),
+        )
+        .prevent_stray_requests();
+
+    let redirect = app.get("/auth/keycloak/redirect").await;
+    let parsed = Url::parse(redirect.header("location").unwrap()).unwrap();
+    let state = parsed
+        .query_pairs()
+        .find(|(k, _)| k == "state")
+        .map(|(_, v)| v.into_owned())
+        .unwrap();
+
+    let callback = app
+        .get(format!("/auth/keycloak/callback?code=bad-code&state={state}"))
+        .with_cookies_from(&redirect)
+        .await;
+
+    callback.assert_redirect_to("/").assert_guest();
+
+    app.get("/")
+        .with_cookies_from(&callback)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("error", "Keycloak sign-in failed. Please try again.");
+}

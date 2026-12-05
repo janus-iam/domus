@@ -13,7 +13,7 @@ on:
       - "Cargo.lock"
       - "Containerfile"
       - "vite.config.ts"
-      - "apps/nats-event-handler/**"
+      - "crates/nats-event-handler/**"
       - "packages/**"
       - "package.json"
       - "bun.lock"
@@ -42,8 +42,8 @@ jobs:
       - name: Typecheck & build frontend assets
         run: bun run check-types && bun run build
 
-      - name: Run Laravel Rust test suite
-        run: cargo test
+      - name: Run Rust workspace test suite
+        run: cargo test --workspace
 
   build-and-push:
     needs: test
@@ -57,7 +57,7 @@ jobs:
             file: Containerfile
             image: domus
           - app: nats-event-handler
-            file: apps/nats-event-handler/Containerfile
+            file: crates/nats-event-handler/Containerfile
             image: domus-nats-event-handler
     steps:
       - name: Checkout code

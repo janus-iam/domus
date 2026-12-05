@@ -4,14 +4,12 @@
   "private": true,
   "workspaces": {
     "packages": [
-      "apps/*",
       "packages/*"
     ],
     "catalog": {
       "zod": "^4.5.4",
       "typescript": "^6.0.3",
       "@types/bun": "^1.4.3",
-      "varlock": "1.23.0",
       "next-themes": "^0.4.6",
       "sonner": "^2.0.8",
       "tailwindcss": "^4.3.3"
@@ -20,15 +18,14 @@
   "type": "module",
   "scripts": {
     "dev": "concurrently --kill-others --names server,vite --prefix-colors blue,magenta \"bun run dev:server\" \"bun run dev:vite\"",
-    "dev:server": "cargo run",
+    "dev:server": "cargo run -p domus",
     "dev:vite": "vite dev",
     "build": "vite build",
-    "test": "cargo test",
-    "check-types": "tsc --noEmit && turbo run check-types",
-    "dev:nats-event-handler": "turbo run dev -F nats-event-handler --",
-    "check-types:nats-event-handler": "turbo run check-types -F nats-event-handler --",
-    "build:nats-event-handler": "turbo run build -F nats-event-handler --",
-    "db:migrate": "cargo run -- migrate",
+    "test": "cargo test -p domus",
+    "check-types": "tsc --noEmit && bun run --cwd packages/ui check-types",
+    "dev:nats-event-handler": "cargo run -p nats-event-handler",
+    "build:nats-event-handler": "cargo build --release -p nats-event-handler",
+    "db:migrate": "cargo run -p domus -- migrate",
     "db:start": "docker compose up -d postgres",
     "db:watch": "docker compose up postgres",
     "db:stop": "docker compose stop postgres",
@@ -39,8 +36,6 @@
     "docker:down": "docker compose down",
     "docker:logs": "docker compose logs -f",
     "docker:logs:events": "docker compose --profile events logs -f nats keycloak nats-event-handler-alerts-event nats-event-handler-alerts-admin",
-    "env:generate": "varlock codegen --path ./apps/nats-event-handler/",
-    "postinstall": "varlock codegen --path ./apps/nats-event-handler/",
     "check": "oxlint && oxfmt --write"
   },
   "dependencies": {
@@ -68,9 +63,7 @@
     "oxfmt": "^0.74.0",
     "oxlint": "^1.87.0",
     "tailwindcss": "catalog:",
-    "turbo": "^2.11.7",
     "typescript": "catalog:",
-    "varlock": "catalog:",
     "vite": "^8.3.4"
   },
   "packageManager": "bun@1.4.4"

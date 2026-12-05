@@ -1,8 +1,16 @@
+[workspace]
+members = [".", "crates/nats-event-handler"]
+resolver = "2"
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.99"
+
 [package]
 name = "domus"
 version = "3.0.0"
-edition = "2024"
-rust-version = "1.99"
+edition.workspace = true
+rust-version.workspace = true
 publish = false
 
 # Keep `app` as the library name for Laravel Rust macros and integration tests.

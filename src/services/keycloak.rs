@@ -57,6 +57,34 @@ pub enum KeycloakError {
     InvalidUrl(String),
 }
 
+impl KeycloakError {
+    pub fn user_message(&self) -> &'static str {
+        match self {
+            Self::ProviderError(_) => "Keycloak sign-in was cancelled or denied.",
+            Self::InvalidState => "Missing or invalid OAuth state. Please try signing in again.",
+            Self::MissingCode => "Missing authorization code in Keycloak callback.",
+            Self::TokenExchange(_)
+            | Self::UserInfo(_)
+            | Self::MissingSubject
+            | Self::InvalidUrl(_) => "Keycloak sign-in failed. Please try again.",
+        }
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum SyncUserError {
+    #[error("Unable to link this account. Verify your email address in Keycloak and try again.")]
+    EmailConflict,
+    #[error("{0}")]
+    Database(laravel::Error),
+}
+
+impl From<laravel::Error> for SyncUserError {
+    fn from(error: laravel::Error) -> Self {
+        Self::Database(error)
+    }
+}
+
 pub fn build_authorize_url(config: &KeycloakConfig, session: &Session) -> Result<String, KeycloakError> {
     let state = laravel::str::random(40);
     let verifier = laravel::str::random(64);
@@ -116,9 +144,23 @@ pub async fn complete_callback(
     fetch_userinfo(config, &tokens).await
 }
 
-pub async fn find_or_sync_user(profile: &KeycloakProfile) -> laravel::Result<User> {
+pub async fn find_or_sync_user(profile: &KeycloakProfile) -> Result<User, SyncUserError> {
     if let Some(mut existing) = User::first_where(User::keycloak_id.eq(&profile.sub)).await? {
-        let next_email = profile.email.clone().unwrap_or_else(|| existing.email.clone());
+        let next_email = match profile.email.as_deref() {
+            Some(email) if email != existing.email => {
+                if User::first_where(User::email.eq(email)).await?.is_some() {
+                    tracing::warn!(
+                        user_id = existing.id,
+                        "Skipping Keycloak email sync because the email is already in use by another account"
+                    );
+                    existing.email.clone()
+                } else {
+                    email.to_owned()
+                }
+            }
+            Some(email) => email.to_owned(),
+            None => existing.email.clone(),
+        };
         let next_image = profile.picture.clone().or_else(|| existing.image.clone());
         let next_plain_email = profile.plain_email.clone().or_else(|| existing.plain_email.clone());
         let next_hash = profile.hash.clone().or_else(|| existing.hash.clone());
@@ -141,10 +183,13 @@ pub async fn find_or_sync_user(profile: &KeycloakProfile) -> laravel::Result<Use
         return Ok(existing);
     }
 
-    if profile.email_verified
-        && let Some(email) = profile.email.as_deref()
+    if let Some(email) = profile.email.as_deref()
         && let Some(mut existing) = User::first_where(User::email.eq(email)).await?
     {
+        if !profile.email_verified || existing.keycloak_id.is_some() {
+            return Err(SyncUserError::EmailConflict);
+        }
+
         let next_image = profile.picture.clone().or_else(|| existing.image.clone());
         let next_plain_email = profile.plain_email.clone().or_else(|| existing.plain_email.clone());
         let next_hash = profile.hash.clone().or_else(|| existing.hash.clone());

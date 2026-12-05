@@ -15,7 +15,6 @@ COPY packages/ui ./packages/ui
 COPY tsconfig.json vite.config.ts ./
 COPY resources ./resources
 COPY public ./public
-COPY apps/nats-event-handler/package.json ./apps/nats-event-handler/
 
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
 RUN bun run build
@@ -31,8 +30,12 @@ COPY Cargo.toml build.rs ./
 COPY Cargo.lock* ./
 COPY src ./src
 COPY database ./database
+# Workspace member stub so Cargo can resolve without building the NATS worker.
+COPY crates/nats-event-handler/Cargo.toml ./crates/nats-event-handler/Cargo.toml
+RUN mkdir -p crates/nats-event-handler/src \
+    && printf 'fn main() {}\n' > crates/nats-event-handler/src/main.rs
 
-RUN cargo build --release --bin domus
+RUN cargo build --release -p domus
 
 FROM debian:bookworm-slim AS runner
 WORKDIR /app

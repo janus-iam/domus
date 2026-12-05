@@ -44,11 +44,21 @@ pub async fn callback(
         Ok(profile) => profile,
         Err(error) => {
             tracing::warn!(%error, "Keycloak callback failed");
-            return Ok(Redirect::to("/").with("error", error.to_string()));
+            return Ok(Redirect::to("/").with("error", error.user_message()));
         }
     };
 
-    let user = keycloak::find_or_sync_user(&profile).await?;
+    let user = match keycloak::find_or_sync_user(&profile).await {
+        Ok(user) => user,
+        Err(keycloak::SyncUserError::EmailConflict) => {
+            tracing::warn!("Keycloak account linking rejected due to email conflict");
+            return Ok(Redirect::to("/").with(
+                "error",
+                keycloak::SyncUserError::EmailConflict.to_string(),
+            ));
+        }
+        Err(keycloak::SyncUserError::Database(error)) => return Err(error),
+    };
     auth.login(&user).remember(true).await?;
 
     Ok(Redirect::intended(dashboard::show, ()))

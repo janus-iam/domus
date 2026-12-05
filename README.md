@@ -1,6 +1,6 @@
 # @janus-iam/domus (v3 — Laravel Rust)
 
-Domus v3 migrates the web application and backend server to [Laravel for Rust](https://github.com/laravel/rust) (`laravel-rust` 0.2) with Inertia + React 19, while preserving the shared `@janus-iam/ui` Europe theme package and the standalone `apps/nats-event-handler` worker.
+Domus v3 migrates the web application and backend server to [Laravel for Rust](https://github.com/laravel/rust) (`laravel-rust` 0.2) with Inertia + React 19, while preserving the shared `@janus-iam/ui` Europe theme package and the standalone `crates/nats-event-handler` worker.
 
 ## Architecture
 
@@ -10,7 +10,7 @@ Domus v3 migrates the web application and backend server to [Laravel for Rust](h
   - Parameterized ClickHouse HTTP query client strictly scoped to the signed-in user's `keycloak_id`
   - Inertia React 19 pages (`Home`, `Dashboard`, `Events`, `Signature`, `Profile`, `Error`) using `@janus-iam/ui` and `Allo`
   - Embedded database migrations (`database/migrations/`) and v2 backfill SQL (`database/v2-to-v3-backfill.sql`)
-- **`apps/nats-event-handler/`** — NATS JetStream alert log-sink worker (`KIND=ALERTS_EVENT|ALERTS_ADMIN`), unchanged from v2
+- **`crates/nats-event-handler/`** — NATS JetStream alert log-sink worker (`KIND=ALERTS_EVENT|ALERTS_ADMIN`)
 - **`packages/ui/`** — Shared shadcn/ui primitives and Europe theme CSS
 - **`packages/config/`** — Shared TypeScript configuration
 
@@ -18,7 +18,7 @@ Domus v3 migrates the web application and backend server to [Laravel for Rust](h
 
 - Rust `>= 1.99` (tested with `1.100.1`)
 - Bun `>= 1.4`
-- PostgreSQL 18 (or `bun run db:start` via Docker Compose)
+- PostgreSQL 19 (or `bun run db:start` via Podman Compose)
 
 ## Getting Started
 
@@ -32,7 +32,7 @@ bun install
 
 ```bash
 cp .env.example .env
-cargo run -- key:generate
+cargo run -p domus -- key:generate
 ```
 
 3. Start PostgreSQL and run migrations:
@@ -68,6 +68,7 @@ Tests use an isolated in-memory SQLite database and `laravel::http::client::fake
 bun run test
 bun run check-types
 bun run check
+cargo check -p nats-event-handler
 ```
 
 ## Migrating Data from Domus v2
@@ -76,11 +77,13 @@ After running `./domus migrate --force` against a copy of a v2 PostgreSQL databa
 
 ## Deployment
 
-### Docker Compose
+### Podman Compose
 
-- Start Domus + Postgres: `bun run docker:up` (served on `http://localhost:8000`, healthcheck at `/up`)
-- Start with NATS + Keycloak/KETE + alert handlers: `bun run docker:up:events`
-- Logs: `bun run docker:logs` / `bun run docker:logs:events`
-- Stop: `bun run docker:down`
+- Start Domus + Postgres: `bun run podman:up` (served on `http://localhost:8000`, healthcheck at `/up`)
+- Start with NATS + Keycloak/KETE + alert handlers: `bun run podman:up:events`
+- Logs: `bun run podman:logs` / `bun run podman:logs:events`
+- Stop: `bun run podman:down`
 
 `Containerfile` builds both Vite assets and the release Rust binary into a single image and runs `./domus migrate --force` before starting the server.
+
+`crates/nats-event-handler/Containerfile` builds the alert log-sink binary. See [`crates/nats-event-handler/README.md`](crates/nats-event-handler/README.md).

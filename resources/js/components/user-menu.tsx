@@ -34,9 +34,7 @@ export default function UserMenu() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger render={<Button variant="outline" />}>
-        {displayName}
-      </DropdownMenuTrigger>
+      <DropdownMenuTrigger render={<Button variant="outline" />}>{displayName}</DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="bg-card min-w-48">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="font-normal">

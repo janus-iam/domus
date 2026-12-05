@@ -42,9 +42,7 @@ export default function Home({ health }: HomeProps) {
                 className={`h-2 w-2 rounded-full ${connected ? "bg-green-500" : "bg-red-500"}`}
               />
               <span className="text-muted-foreground text-sm">
-                {connected
-                  ? `Connected (${health.framework} ${health.version})`
-                  : "Disconnected"}
+                {connected ? `Connected (${health.framework} ${health.version})` : "Disconnected"}
               </span>
             </div>
           </section>

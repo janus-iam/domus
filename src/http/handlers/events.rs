@@ -51,7 +51,7 @@ pub async fn index(
                     table => table,
                     keycloakUserId => Some(keycloak_user_id.to_owned()),
                     rows => Vec::<clickhouse::KeycloakEvent>::new(),
-                    error => Some(error.to_string()),
+                    error => Some("Unable to load events right now. Please try again later.".to_owned()),
                 },
             )
         }
