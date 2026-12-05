@@ -1,0 +1,59 @@
+# Single full-stack image for Domus v3 (Laravel Rust + Inertia React).
+#
+# Build (from monorepo root):
+#   docker build -f apps/domus/Containerfile -t domus .
+#
+# Run:
+#   docker run --rm -p 8000:8000 --env-file apps/domus/.env domus
+
+FROM oven/bun:1 AS frontend-builder
+WORKDIR /app
+
+COPY package.json bun.lock bunfig.toml ./
+COPY packages/config ./packages/config
+COPY packages/ui ./packages/ui
+COPY apps/domus/package.json apps/domus/tsconfig.json apps/domus/vite.config.ts ./apps/domus/
+COPY apps/domus/resources ./apps/domus/resources
+COPY apps/domus/public ./apps/domus/public
+COPY apps/nats-event-handler/package.json ./apps/nats-event-handler/
+
+RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
+RUN cd apps/domus && bun run build
+
+FROM rust:1.100-slim-bookworm AS rust-builder
+WORKDIR /app/apps/domus
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends pkg-config libssl-dev ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY apps/domus/Cargo.toml apps/domus/build.rs ./
+COPY apps/domus/Cargo.lock* ./
+COPY apps/domus/src ./src
+COPY apps/domus/database ./database
+
+RUN cargo build --release --bin domus
+
+FROM debian:bookworm-slim AS runner
+WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+
+ENV APP_ENV=production \
+    APP_DEBUG=false \
+    SERVER_HOST=0.0.0.0 \
+    SERVER_PORT=8000
+
+COPY --from=rust-builder /app/apps/domus/target/release/domus /app/domus
+COPY --from=frontend-builder /app/apps/domus/public /app/public
+COPY apps/domus/resources/views /app/resources/views
+RUN mkdir -p /app/storage/app /app/storage/logs /app/storage/framework
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=10s --timeout=5s --start-period=10s --retries=5 \
+    CMD curl -fsS http://127.0.0.1:8000/up || exit 1
+
+CMD ["/bin/sh", "-c", "./domus migrate --force && exec ./domus"]

@@ -5,7 +5,7 @@
     "build": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
-      "outputs": ["dist/**"]
+      "outputs": ["dist/**", "public/build/**"]
     },
     "lint": {
       "dependsOn": ["^lint"]
@@ -22,50 +22,26 @@
       "cache": false,
       "persistent": true,
       "passThroughEnv": ["*"]
-    },
-    "db:push": {
-      "cache": false,
-      "interactive": true
-    },
-    "db:generate": {
-      "cache": false,
-      "interactive": true
-    },
-    "db:migrate": {
-      "cache": false,
-      "interactive": true
-    },
-    "db:studio": {
-      "cache": false,
-      "persistent": true
-    },
-    "db:start": {
-      "cache": false
-    },
-    "db:stop": {
-      "cache": false
-    },
-    "db:watch": {
-      "cache": false,
-      "persistent": true
-    },
-    "db:down": {
-      "cache": false
     }
   },
   "globalEnv": [
-    "BETTER_AUTH_SECRET",
-    "BETTER_AUTH_URL",
+    "APP_DEBUG",
+    "APP_ENV",
+    "APP_KEY",
+    "APP_NAME",
+    "APP_URL",
     "CI",
     "CLICKHOUSE_DATABASE",
     "CLICKHOUSE_EVENTS_TABLE",
     "CLICKHOUSE_PASSWORD",
     "CLICKHOUSE_URL",
     "CLICKHOUSE_USER",
-    "CORS_ORIGIN",
     "DATABASE_URL",
+    "DB_CONNECTION",
     "KEYCLOAK_CLIENT_ID",
+    "KEYCLOAK_CLIENT_SECRET",
     "KEYCLOAK_ISSUER",
+    "KEYCLOAK_REDIRECT_URI",
     "KIND",
     "NATS_CONSUMER",
     "NATS_CREDS",
@@ -76,11 +52,6 @@
     "NATS_URL",
     "NATS_USER",
     "NODE_ENV",
-    "VERCEL",
-    "VERCEL_ENV",
-    "VERCEL_PROJECT_PRODUCTION_URL",
-    "VERCEL_URL",
-    "VITE_SERVER_URL",
     "_VARLOCK_ENV_KEY"
   ],
   "globalDependencies": [".env*", "apps/*/.env*", "packages/*/.env*"]

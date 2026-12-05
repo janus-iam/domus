@@ -1,155 +1,86 @@
-# @janus-iam/domus
+# @janus-iam/domus (v3 — Laravel Rust)
 
-This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines React, TanStack Router, Hono, TRPC, and more.
+Domus v3 migrates the web application and backend server to [Laravel for Rust](https://github.com/laravel/rust) (`laravel-rust` 0.2) with Inertia + React 19, while preserving the shared `@janus-iam/ui` Europe theme package and the standalone `apps/nats-event-handler` worker.
 
-## Features
+## Architecture
 
-- **TypeScript** - For type safety and improved developer experience
-- **TanStack Router** - File-based routing with full type safety
-- **TailwindCSS** - Utility-first CSS for rapid UI development
-- **Shared UI package** - shadcn/ui primitives live in `packages/ui`
-- **Hono** - Lightweight, performant server framework
-- **tRPC** - End-to-end type-safe APIs
-- **Bun** - Runtime environment
-- **Drizzle** - TypeScript-first ORM
-- **PostgreSQL** - Database engine
-- **Authentication** - Better-Auth
-- **Turborepo** - Optimized monorepo build system
-- **Oxlint** - Oxlint + Oxfmt (linting & formatting)
+- **`apps/domus/`** — Full-stack Laravel Rust + Inertia React 19 application
+  - Rust backend (`laravel-rust` 0.2, Axum/Tokio, SQLx PostgreSQL)
+  - Keycloak OIDC + PKCE (`S256`) supporting both public (`domus-web`) and confidential PKCE clients
+  - Parameterized ClickHouse HTTP query client strictly scoped to the signed-in user's `keycloak_id`
+  - Inertia React 19 pages (`Home`, `Dashboard`, `Events`, `Signature`, `Profile`, `Error`) using `@janus-iam/ui` and `Allo`
+  - Embedded database migrations (`apps/domus/database/migrations/`) and v2 backfill SQL (`apps/domus/database/v2-to-v3-backfill.sql`)
+- **`apps/nats-event-handler/`** — NATS JetStream alert log-sink worker (`KIND=ALERTS_EVENT|ALERTS_ADMIN`), unchanged from v2
+- **`packages/ui/`** — Shared shadcn/ui primitives and Europe theme CSS
+- **`packages/config/`** — Shared TypeScript configuration
+
+## Prerequisites
+
+- Rust `>= 1.99` (tested with `1.100.1`)
+- Bun `>= 1.4`
+- PostgreSQL 18 (or `bun run db:start` via Docker Compose)
 
 ## Getting Started
 
-First, install the dependencies:
+1. Install JavaScript dependencies:
 
 ```bash
 bun install
 ```
 
-## Database Setup
-
-This project uses PostgreSQL with Drizzle ORM.
-
-1. Make sure you have a PostgreSQL database set up.
-2. Update your `apps/server/.env` file with your PostgreSQL connection details.
-
-3. Apply the schema to your database:
+2. Copy the environment template and generate an application key:
 
 ```bash
-bun run db:push
+cp apps/domus/.env.example apps/domus/.env
+cargo run --manifest-path apps/domus/Cargo.toml -- key:generate
 ```
 
-Then, run the development server:
+3. Start PostgreSQL and run migrations:
 
 ```bash
-bun run dev
+bun run db:start
+bun run db:migrate
 ```
 
-Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
-The API is running at [http://localhost:3000](http://localhost:3000).
-
-## UI Customization
-
-React web apps in this stack share shadcn/ui primitives through `packages/ui`.
-
-- Change design tokens and global styles in `packages/ui/src/styles/globals.css`
-- Update shared primitives in `packages/ui/src/components/*`
-- Adjust shadcn aliases or style config in `packages/ui/components.json` and `apps/web/components.json`
-
-### Add more shared components
-
-Run this from the project root to add more primitives to the shared UI package:
+4. Run the Laravel Rust server and Vite dev server:
 
 ```bash
-npx shadcn@latest add accordion dialog popover sheet table -c packages/ui
+bun run dev:domus
 ```
 
-Import shared components like this:
+Open [http://localhost:8000](http://localhost:8000).
 
-```tsx
-import { Button } from "@janus-iam/ui/components/button";
+## Key Environment Variables (`apps/domus/.env`)
+
+- `APP_URL`, `APP_KEY` — Application URL and Laravel encryption key
+- `DATABASE_URL` — PostgreSQL connection string (`DB_CONNECTION=postgres`)
+- `KEYCLOAK_ISSUER` — Realm issuer URL (default `https://auth.getjanus.eu/realms/dev`)
+- `KEYCLOAK_CLIENT_ID` — OIDC client ID (default `domus-web`)
+- `KEYCLOAK_CLIENT_SECRET` — Optional; leave blank for a public PKCE client, or set for a confidential PKCE client
+- `KEYCLOAK_REDIRECT_URI` — Callback path or absolute URL (default `/auth/keycloak/callback`)
+- `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_DATABASE`, `CLICKHOUSE_EVENTS_TABLE`
+
+## Testing & Checks
+
+Tests use an isolated in-memory SQLite database and `laravel::http::client::fake()` so no external Postgres, Keycloak, or ClickHouse instance is required:
+
+```bash
+bun run test:domus
+bun run check-types
+bun run check
 ```
 
-### Add app-specific blocks
+## Migrating Data from Domus v2
 
-If you want to add app-specific blocks instead of shared primitives, run the shadcn CLI from `apps/web`.
-
-## Environment Configuration
-
-Each app owns its environment schema in `.env.schema`. Varlock generates `src/env.ts` during installation; run `bun run env:generate` after changing a schema. Commit schemas, and keep secrets in ignored env files or your deployment platform.
-
-Import the generated `ENV` accessor in application code. Shared database and auth packages receive configuration or initialized clients from the application. See [Varlock's monorepo guide](https://varlock.dev/guides/monorepos/).
-
-Bun's automatic env loading is disabled in `bunfig.toml`; the framework integration or server bootstrap loads Varlock. Node deployments must include Varlock and its dependencies alongside the app schema.
-
-Run standalone Node/Bun tools that use Varlock from the owning app directory so they load that app's schema and env files. `env:generate` only generates TypeScript files; it does not initialize environment values in a subsequent command.
+After running `./domus migrate --force` against a copy of a v2 PostgreSQL database, run [`apps/domus/database/v2-to-v3-backfill.sql`](apps/domus/database/v2-to-v3-backfill.sql) to backfill `users` (including `keycloak_id`, `plain_email`, `hash`, and `image`) from the v2 Better Auth `"user"` and `account` tables. Active v2 sessions are not migrated; users sign in again via Keycloak.
 
 ## Deployment
 
 ### Docker Compose
 
-- Target: web + server
-- Config: `docker-compose.yml` (app Containerfiles live in `apps/*/Containerfile`)
-- Build images: `bun run docker:build`
-- Start: `bun run docker:up`
-- Logs: `bun run docker:logs`
+- Start Domus + Postgres: `bun run docker:up` (served on `http://localhost:8000`, healthcheck at `/up`)
+- Start with NATS + Keycloak/KETE + alert handlers: `bun run docker:up:events`
+- Logs: `bun run docker:logs` / `bun run docker:logs:events`
 - Stop: `bun run docker:down`
 
-Environment variables are read from each app's `.env` file (baked into web builds for public variables) and overridden in `docker-compose.yml` for container networking.
-
-#### Events profile (NATS JetStream + Keycloak/KETE)
-
-Optional stack aligned with [nats-clickhouse-ingestion](https://github.com/janus-iam/nats-clickhouse-ingestion) and [cloud-ops Keycloak](https://github.com/newtondotcom/cloud-ops/blob/main/ansible/as9/keycloak/compose.yml):
-
-- NATS JetStream + 4 streams (`KEYCLOAK_ARCHIVE_*`, `KEYCLOAK_ALERTS_*`)
-- `newtondotcom/janus-keycloak` with KETE → NATS routes
-- Two `nats-event-handler` replicas (`KIND=ALERTS_EVENT` / `ALERTS_ADMIN`) logging alerts to stdout
-
-```bash
-bun run docker:up:events
-bun run docker:logs:events
-```
-
-Defaults: Keycloak admin `admin`/`admin` on http://localhost:8080, NATS on `4222`, monitoring `8222`.
-
-For more details, see the guide on [Deploying with Docker Compose](https://www.better-t-stack.dev/docs/guides/docker).
-
-## Git Hooks and Formatting
-
-- Run checks: `bun run check`
-
-## Project Structure
-
-```
-janus-iam/domus/
-├── apps/
-│   ├── web/         # Frontend application (React + TanStack Router)
-│   └── server/      # Backend API (Hono, TRPC)
-├── packages/
-│   ├── ui/          # Shared shadcn/ui components and styles
-│   ├── api/         # API layer / business logic
-│   ├── auth/        # Authentication configuration & logic
-│   └── db/          # Database schema & queries
-```
-
-## Available Scripts
-
-- `bun run dev`: Start all applications in development mode
-- `bun run build`: Build all applications
-- `bun run dev:web`: Start only the web application
-- `bun run dev:server`: Start only the server
-- `bun run check-types`: Check TypeScript types across all apps
-- `bun run db:push`: Push schema changes to database
-- `bun run db:generate`: Generate database client/types
-- `bun run db:migrate`: Run database migrations
-- `bun run db:studio`: Open database studio UI
-- `bun run check`: Run Oxlint and Oxfmt
-- `bun run docker:build`: Build the Compose images
-- `bun run docker:up`: Build and start the Compose stack
-- `bun run docker:up:events`: Start stack including NATS + Keycloak/KETE + alert handlers
-- `bun run docker:logs`: Tail logs from the Compose stack
-- `bun run docker:logs:events`: Tail NATS / Keycloak / alert handler logs
-- `bun run docker:down`: Stop the Compose stack
-
-## Better Auth Schema Generation
-
-After changing auth plugins or schema options, run `bun run auth:generate` from the project root. The script runs the Better Auth CLI through `varlock run` from the owning app directory, loading the auth instance from `src/services.ts`. Review the schema changes, then use your ORM's migration workflow to apply them.
+`apps/domus/Containerfile` builds both Vite assets and the release Rust binary into a single image and runs `./domus migrate --force` before starting the server.

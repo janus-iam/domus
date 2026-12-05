@@ -3,6 +3,7 @@
 
 **/dist
 **/build
+**/target
 **/.next
 **/.nuxt
 **/.output

@@ -6,6 +6,10 @@ node_modules
 # Build outputs
 dist
 build
+target
+apps/domus/public/build
+apps/domus/public/hot
+apps/domus/bootstrap/ssr
 *.tsbuildinfo
 
 # Generated files
