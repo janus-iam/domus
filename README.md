@@ -4,12 +4,12 @@ Domus v3 migrates the web application and backend server to [Laravel for Rust](h
 
 ## Architecture
 
-- **`apps/domus/`** — Full-stack Laravel Rust + Inertia React 19 application
+- **Root** — Full-stack Laravel Rust + Inertia React 19 application
   - Rust backend (`laravel-rust` 0.2, Axum/Tokio, SQLx PostgreSQL)
   - Keycloak OIDC + PKCE (`S256`) supporting both public (`domus-web`) and confidential PKCE clients
   - Parameterized ClickHouse HTTP query client strictly scoped to the signed-in user's `keycloak_id`
   - Inertia React 19 pages (`Home`, `Dashboard`, `Events`, `Signature`, `Profile`, `Error`) using `@janus-iam/ui` and `Allo`
-  - Embedded database migrations (`apps/domus/database/migrations/`) and v2 backfill SQL (`apps/domus/database/v2-to-v3-backfill.sql`)
+  - Embedded database migrations (`database/migrations/`) and v2 backfill SQL (`database/v2-to-v3-backfill.sql`)
 - **`apps/nats-event-handler/`** — NATS JetStream alert log-sink worker (`KIND=ALERTS_EVENT|ALERTS_ADMIN`), unchanged from v2
 - **`packages/ui/`** — Shared shadcn/ui primitives and Europe theme CSS
 - **`packages/config/`** — Shared TypeScript configuration
@@ -31,8 +31,8 @@ bun install
 2. Copy the environment template and generate an application key:
 
 ```bash
-cp apps/domus/.env.example apps/domus/.env
-cargo run --manifest-path apps/domus/Cargo.toml -- key:generate
+cp .env.example .env
+cargo run -- key:generate
 ```
 
 3. Start PostgreSQL and run migrations:
@@ -45,12 +45,12 @@ bun run db:migrate
 4. Run the Laravel Rust server and Vite dev server:
 
 ```bash
-bun run dev:domus
+bun run dev
 ```
 
 Open [http://localhost:8000](http://localhost:8000).
 
-## Key Environment Variables (`apps/domus/.env`)
+## Key Environment Variables (`.env`)
 
 - `APP_URL`, `APP_KEY` — Application URL and Laravel encryption key
 - `DATABASE_URL` — PostgreSQL connection string (`DB_CONNECTION=postgres`)
@@ -65,14 +65,14 @@ Open [http://localhost:8000](http://localhost:8000).
 Tests use an isolated in-memory SQLite database and `laravel::http::client::fake()` so no external Postgres, Keycloak, or ClickHouse instance is required:
 
 ```bash
-bun run test:domus
+bun run test
 bun run check-types
 bun run check
 ```
 
 ## Migrating Data from Domus v2
 
-After running `./domus migrate --force` against a copy of a v2 PostgreSQL database, run [`apps/domus/database/v2-to-v3-backfill.sql`](apps/domus/database/v2-to-v3-backfill.sql) to backfill `users` (including `keycloak_id`, `plain_email`, `hash`, and `image`) from the v2 Better Auth `"user"` and `account` tables. Active v2 sessions are not migrated; users sign in again via Keycloak.
+After running `./domus migrate --force` against a copy of a v2 PostgreSQL database, run [`database/v2-to-v3-backfill.sql`](database/v2-to-v3-backfill.sql) to backfill `users` (including `keycloak_id`, `plain_email`, `hash`, and `image`) from the v2 Better Auth `"user"` and `account` tables. Active v2 sessions are not migrated; users sign in again via Keycloak.
 
 ## Deployment
 
@@ -83,4 +83,4 @@ After running `./domus migrate --force` against a copy of a v2 PostgreSQL databa
 - Logs: `bun run docker:logs` / `bun run docker:logs:events`
 - Stop: `bun run docker:down`
 
-`apps/domus/Containerfile` builds both Vite assets and the release Rust binary into a single image and runs `./domus migrate --force` before starting the server.
+`Containerfile` builds both Vite assets and the release Rust binary into a single image and runs `./domus migrate --force` before starting the server.

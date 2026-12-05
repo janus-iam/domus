@@ -56,3 +56,4 @@
   ],
   "globalDependencies": [".env*", "apps/*/.env*", "packages/*/.env*"]
 }
+

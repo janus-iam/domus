@@ -5,7 +5,14 @@ on:
     branches:
       - v3
     paths:
-      - "apps/domus/**"
+      - "src/**"
+      - "resources/**"
+      - "database/**"
+      - "tests/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "Containerfile"
+      - "vite.config.ts"
       - "apps/nats-event-handler/**"
       - "packages/**"
       - "package.json"
@@ -33,10 +40,10 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Typecheck & build frontend assets
-        run: bun run check-types && bun run --cwd apps/domus build
+        run: bun run check-types && bun run build
 
       - name: Run Laravel Rust test suite
-        run: cargo test --manifest-path apps/domus/Cargo.toml
+        run: cargo test
 
   build-and-push:
     needs: test
@@ -47,7 +54,7 @@ jobs:
       matrix:
         include:
           - app: domus
-            file: apps/domus/Containerfile
+            file: Containerfile
             image: domus
           - app: nats-event-handler
             file: apps/nats-event-handler/Containerfile

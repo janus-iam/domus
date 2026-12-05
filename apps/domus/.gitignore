@@ -1,9 +1,0 @@
-/target
-/public/build
-/public/hot
-/bootstrap/ssr
-/.env
-/.env.testing
-/storage/framework/
-/storage/logs/*.log
-/storage/app/*.sqlite*

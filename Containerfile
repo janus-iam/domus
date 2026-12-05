@@ -1,10 +1,10 @@
 # Single full-stack image for Domus v3 (Laravel Rust + Inertia React).
 #
-# Build (from monorepo root):
-#   docker build -f apps/domus/Containerfile -t domus .
+# Build (from repo root):
+#   docker build -f Containerfile -t domus .
 #
 # Run:
-#   docker run --rm -p 8000:8000 --env-file apps/domus/.env domus
+#   docker run --rm -p 8000:8000 --env-file .env domus
 
 FROM oven/bun:1 AS frontend-builder
 WORKDIR /app
@@ -12,25 +12,25 @@ WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
 COPY packages/config ./packages/config
 COPY packages/ui ./packages/ui
-COPY apps/domus/package.json apps/domus/tsconfig.json apps/domus/vite.config.ts ./apps/domus/
-COPY apps/domus/resources ./apps/domus/resources
-COPY apps/domus/public ./apps/domus/public
+COPY tsconfig.json vite.config.ts ./
+COPY resources ./resources
+COPY public ./public
 COPY apps/nats-event-handler/package.json ./apps/nats-event-handler/
 
 RUN --mount=type=cache,target=/root/.bun/install/cache bun install --frozen-lockfile
-RUN cd apps/domus && bun run build
+RUN bun run build
 
 FROM rust:1.100-slim-bookworm AS rust-builder
-WORKDIR /app/apps/domus
+WORKDIR /app
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends pkg-config libssl-dev ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-COPY apps/domus/Cargo.toml apps/domus/build.rs ./
-COPY apps/domus/Cargo.lock* ./
-COPY apps/domus/src ./src
-COPY apps/domus/database ./database
+COPY Cargo.toml build.rs ./
+COPY Cargo.lock* ./
+COPY src ./src
+COPY database ./database
 
 RUN cargo build --release --bin domus
 
@@ -46,9 +46,9 @@ ENV APP_ENV=production \
     SERVER_HOST=0.0.0.0 \
     SERVER_PORT=8000
 
-COPY --from=rust-builder /app/apps/domus/target/release/domus /app/domus
-COPY --from=frontend-builder /app/apps/domus/public /app/public
-COPY apps/domus/resources/views /app/resources/views
+COPY --from=rust-builder /app/target/release/domus /app/domus
+COPY --from=frontend-builder /app/public /app/public
+COPY resources/views /app/resources/views
 RUN mkdir -p /app/storage/app /app/storage/logs /app/storage/framework
 
 EXPOSE 8000

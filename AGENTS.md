@@ -1,10 +1,10 @@
 # Domus v3 Project Rules
 
-This is the `janus-iam/domus` monorepo (branch `v3`), combining a full-stack Laravel for Rust web application with TypeScript workspace packages.
+This is the `janus-iam/domus` repository (branch `v3`): a full-stack Laravel for Rust web application with shared TypeScript packages and a NATS event worker.
 
 ## Project Structure
 
-- **`apps/domus/`** — Full-stack Laravel Rust (`laravel-rust` 0.2) + Inertia React 19 application
+- **Root** — Full-stack Laravel Rust (`laravel-rust` 0.2) + Inertia React 19 application
   - `src/` — Rust backend (routes, handlers, models, services for Keycloak OIDC PKCE & ClickHouse)
   - `database/migrations/` — Embedded Laravel Rust migrations
   - `resources/js/` — Inertia React 19 frontend consuming `@janus-iam/ui`
@@ -15,9 +15,9 @@ This is the `janus-iam/domus` monorepo (branch `v3`), combining a full-stack Lar
 
 ## Available Scripts
 
-- `bun run dev:domus` — Start Laravel Rust server + Vite dev server
-- `bun run test:domus` — Run Laravel Rust integration tests (`cargo test`)
-- `bun run build:domus` — Build Vite frontend assets + release Rust binary
+- `bun run dev` — Start Laravel Rust server + Vite dev server
+- `bun run test` — Run Laravel Rust integration tests (`cargo test`)
+- `bun run build` — Build Vite frontend assets
 - `bun run check-types` — Type-check TypeScript packages (`domus`, `nats-event-handler`, `@janus-iam/ui`)
 - `bun run check` — Run Oxlint and Oxfmt
 - `bun run db:migrate` — Run Laravel Rust database migrations

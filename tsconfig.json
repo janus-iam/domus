@@ -1,3 +1,15 @@
 {
-  "extends": "@janus-iam/config/tsconfig.base.json"
+  "extends": "@janus-iam/config/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "moduleResolution": "bundler",
+    "types": ["vite/client", "node"],
+    "noEmit": true,
+    "paths": {
+      "@/*": ["./resources/js/*"],
+      "@janus-iam/ui/*": ["./packages/ui/src/*"]
+    }
+  },
+  "include": ["resources/js/**/*.ts", "resources/js/**/*.tsx", "vite.config.ts"]
 }
