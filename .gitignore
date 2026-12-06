@@ -13,3 +13,6 @@ dist/
 .env
 /storage/framework/air
 /storage/framework/air-queue
+
+.turbo/
+**/.turbo/
