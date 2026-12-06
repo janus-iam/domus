@@ -23,10 +23,10 @@ const (
 )
 
 type Keycloak struct {
-	issuer, clientID, secret, appURL string
-	httpClient                       *http.Client
-	mu                               sync.Mutex
-	provider                         *oidc.Provider
+	issuer, clientID, appURL string
+	httpClient               *http.Client
+	mu                       sync.Mutex
+	provider                 *oidc.Provider
 }
 
 type challenge struct {
@@ -48,11 +48,10 @@ var (
 	errUnavailable  = errors.New("Keycloak sign-in is unavailable.")
 )
 
-func NewKeycloak(issuer, clientID, secret, appURL string) *Keycloak {
+func NewKeycloak(issuer, clientID, appURL string) *Keycloak {
 	return &Keycloak{
 		issuer:     strings.TrimRight(issuer, "/"),
 		clientID:   clientID,
-		secret:     strings.TrimSpace(secret),
 		appURL:     strings.TrimRight(appURL, "/"),
 		httpClient: &http.Client{Timeout: 10 * time.Second},
 	}
@@ -76,11 +75,9 @@ func (k *Keycloak) discover(ctx context.Context) (*oidc.Provider, error) {
 
 func (k *Keycloak) oauth(p *oidc.Provider) oauth2.Config {
 	ep := p.Endpoint()
-	if k.secret == "" {
-		ep.AuthStyle = oauth2.AuthStyleInParams // public client; no client_secret
-	}
+	ep.AuthStyle = oauth2.AuthStyleInParams // public client; PKCE, no client_secret
 	return oauth2.Config{
-		ClientID: k.clientID, ClientSecret: k.secret, Endpoint: ep,
+		ClientID: k.clientID, Endpoint: ep,
 		RedirectURL: k.appURL + CallbackPath,
 		Scopes: []string{
 			oidc.ScopeOpenID, "profile", "email", "address",

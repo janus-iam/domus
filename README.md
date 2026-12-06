@@ -18,7 +18,7 @@ bun run dev
 
 Open [localhost:8000](http://localhost:8000). For SQLite, skip Compose and set `DATABASE_URL=sqlite:storage/app/domus.sqlite` in `.env`. Use a file, not `:memory:`, when the worker and server run separately.
 
-Set `APP_URL` to the external app URL. Register its `/auth/keycloak/callback` in Keycloak. Configure `KEYCLOAK_ISSUER`, `KEYCLOAK_CLIENT_ID`, and optionally `KEYCLOAK_CLIENT_SECRET`; both public and confidential clients use PKCE. The `CLICKHOUSE_*` settings in `.env.example` select the event source. Users without a linked Keycloak subject do not query ClickHouse.
+Set `APP_URL` to the external app URL. Register its `/auth/keycloak/callback` in Keycloak. Configure `KEYCLOAK_ISSUER` and `KEYCLOAK_CLIENT_ID` for a public client (PKCE). The `CLICKHOUSE_*` settings in `.env.example` select the event source. Users without a linked Keycloak subject do not query ClickHouse.
 
 ## Existing databases
 

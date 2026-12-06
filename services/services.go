@@ -17,7 +17,6 @@ func New(env *config.Env, _ *laravel.App) Services {
 		Keycloak: NewKeycloak(
 			env.String("KEYCLOAK_ISSUER", "https://auth.getjanus.eu/realms/dev"),
 			env.String("KEYCLOAK_CLIENT_ID", "domus-web"),
-			env.String("KEYCLOAK_CLIENT_SECRET", ""),
 			env.String("APP_URL", "http://localhost"),
 		),
 		ClickHouse: ClickHouse{

@@ -24,14 +24,14 @@ import (
 )
 
 type oidcServer struct {
-	issuer, challenge, nonce, secret string
-	userInfo                         map[string]any
-	tokenStatus                      int
-	tokenBody                        string
-	server                           *httptest.Server
+	issuer, challenge, nonce string
+	userInfo                 map[string]any
+	tokenStatus              int
+	tokenBody                string
+	server                   *httptest.Server
 }
 
-func startOIDC(t *testing.T, secret string, userInfo map[string]any) *oidcServer {
+func startOIDC(t *testing.T, userInfo map[string]any) *oidcServer {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -41,7 +41,7 @@ func startOIDC(t *testing.T, secret string, userInfo map[string]any) *oidcServer
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &oidcServer{secret: secret, userInfo: userInfo, tokenStatus: http.StatusOK}
+	s := &oidcServer{userInfo: userInfo, tokenStatus: http.StatusOK}
 	mux := http.NewServeMux()
 	send := func(w http.ResponseWriter, v any) {
 		w.Header().Set("Content-Type", "application/json")
@@ -68,7 +68,7 @@ func startOIDC(t *testing.T, secret string, userInfo map[string]any) *oidcServer
 		if r.FormValue("client_id") != "domus-web" || r.FormValue("code") != "auth-code" ||
 			r.FormValue("redirect_uri") != "https://domus.test/auth/keycloak/callback" ||
 			oauth2.S256ChallengeFromVerifier(r.FormValue("code_verifier")) != s.challenge ||
-			r.FormValue("client_secret") != s.secret {
+			r.FormValue("client_secret") != "" {
 			http.Error(w, "invalid PKCE exchange", http.StatusBadRequest)
 			return
 		}
@@ -104,7 +104,7 @@ func (s *oidcServer) client(t *testing.T) *laraveltest.Client {
 	t.Helper()
 	return tests.New(t, laraveltest.Env(map[string]string{
 		"APP_URL": "https://domus.test", "KEYCLOAK_ISSUER": s.issuer,
-		"KEYCLOAK_CLIENT_ID": "domus-web", "KEYCLOAK_CLIENT_SECRET": s.secret,
+		"KEYCLOAK_CLIENT_ID": "domus-web",
 	}))
 }
 
@@ -134,36 +134,28 @@ func (s *oidcServer) startLogin(t *testing.T, c *laraveltest.Client) string {
 }
 
 func TestKeycloakPKCELoginAndLogout(t *testing.T) {
-	for _, secret := range []string{"", "test-secret"} {
-		name := "public"
-		if secret != "" {
-			name = "confidential"
-		}
-		t.Run(name, func(t *testing.T) {
-			s := startOIDC(t, secret, map[string]any{
-				"sub": "kc-alice", "username": " alice ", "email": "alice@example.test", "email_verified": true,
-				"picture": "https://cdn.example.test/alice.png", "plain_email": "alias@example.test", "hash": "abc123",
-			})
-			c := s.client(t)
-			c.Get("/signature").AssertRedirect("/")
-			path := s.startLogin(t, c)
-			c.Get(path).AssertRedirect("/signature").AssertAuthenticated().AssertCookiePresent("remember_web")
-			c.AssertDatabaseHas("users", db.Values{
-				"name": "alice", "email": "alice@example.test", "keycloak_id": "kc-alice",
-				"plain_email": "alias@example.test", "hash": "abc123", "image": "https://cdn.example.test/alice.png",
-			})
-			c.Get("/dashboard").AssertOK().AssertInertia("Dashboard").AssertProp("message", "This is private").
-				AssertProp("user.keycloak_id", "kc-alice").AssertProp("auth.user.name", "alice").AssertPropMissing("user.remember_token")
-			end := c.WithoutRedirects().Post("/logout", nil).
-				AssertStatus(http.StatusFound).AssertGuest().AssertCookieExpired("remember_web")
-			u, err := url.Parse(end.Header.Get("Location"))
-			if err != nil || u.Path != "/end" || u.Query().Get("post_logout_redirect_uri") != "https://domus.test/" ||
-				u.Query().Get("id_token_hint") == "" || u.Query().Get("client_id") != "domus-web" {
-				t.Fatal("missing provider logout redirect", u, err)
-			}
-			c.Get("/dashboard").AssertRedirect("/")
-		})
+	s := startOIDC(t, map[string]any{
+		"sub": "kc-alice", "username": " alice ", "email": "alice@example.test", "email_verified": true,
+		"picture": "https://cdn.example.test/alice.png", "plain_email": "alias@example.test", "hash": "abc123",
+	})
+	c := s.client(t)
+	c.Get("/signature").AssertRedirect("/")
+	path := s.startLogin(t, c)
+	c.Get(path).AssertRedirect("/signature").AssertAuthenticated().AssertCookiePresent("remember_web")
+	c.AssertDatabaseHas("users", db.Values{
+		"name": "alice", "email": "alice@example.test", "keycloak_id": "kc-alice",
+		"plain_email": "alias@example.test", "hash": "abc123", "image": "https://cdn.example.test/alice.png",
+	})
+	c.Get("/dashboard").AssertOK().AssertInertia("Dashboard").AssertProp("message", "This is private").
+		AssertProp("user.keycloak_id", "kc-alice").AssertProp("auth.user.name", "alice").AssertPropMissing("user.remember_token")
+	end := c.WithoutRedirects().Post("/logout", nil).
+		AssertStatus(http.StatusFound).AssertGuest().AssertCookieExpired("remember_web")
+	u, err := url.Parse(end.Header.Get("Location"))
+	if err != nil || u.Path != "/end" || u.Query().Get("post_logout_redirect_uri") != "https://domus.test/" ||
+		u.Query().Get("id_token_hint") == "" || u.Query().Get("client_id") != "domus-web" {
+		t.Fatal("missing provider logout redirect", u, err)
 	}
+	c.Get("/dashboard").AssertRedirect("/")
 }
 
 func TestCallbackConsumesStateAndRejectsBadRequests(t *testing.T) {
@@ -173,7 +165,7 @@ func TestCallbackConsumesStateAndRejectsBadRequests(t *testing.T) {
 		{"denied", "error=denied&error_description=private&state=STATE", "Keycloak sign-in was cancelled or denied."},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := startOIDC(t, "", map[string]any{"sub": "unused"})
+			s := startOIDC(t, map[string]any{"sub": "unused"})
 			c := s.client(t)
 			path := s.startLogin(t, c)
 			state, err := url.Parse(path)
@@ -188,7 +180,7 @@ func TestCallbackConsumesStateAndRejectsBadRequests(t *testing.T) {
 }
 
 func TestKeycloakHidesProviderFailure(t *testing.T) {
-	s := startOIDC(t, "", map[string]any{"sub": "unused"})
+	s := startOIDC(t, map[string]any{"sub": "unused"})
 	s.tokenStatus, s.tokenBody = http.StatusInternalServerError, "private provider details"
 	c := s.client(t)
 	path := s.startLogin(t, c)
@@ -197,7 +189,7 @@ func TestKeycloakHidesProviderFailure(t *testing.T) {
 }
 
 func TestKeycloakNonceMismatch(t *testing.T) {
-	s := startOIDC(t, "", map[string]any{"sub": "kc", "email": "a@example.test"})
+	s := startOIDC(t, map[string]any{"sub": "kc", "email": "a@example.test"})
 	c := s.client(t)
 	path := s.startLogin(t, c)
 	s.nonce = "mismatch"
@@ -205,7 +197,7 @@ func TestKeycloakNonceMismatch(t *testing.T) {
 }
 
 func TestKeycloakExternalInertiaVisit(t *testing.T) {
-	s := startOIDC(t, "", map[string]any{"sub": "unused"})
+	s := startOIDC(t, map[string]any{"sub": "unused"})
 	c := tests.New(t, laraveltest.Env(map[string]string{
 		"APP_URL": "https://portal.example.test", "KEYCLOAK_ISSUER": s.issuer, "KEYCLOAK_CLIENT_ID": "domus-web",
 	}))
@@ -229,7 +221,7 @@ func TestSubjectAndEmailClaimFallbacks(t *testing.T) {
 		{"missing subject", "", "", map[string]any{"sub": " ", "name": "unknown"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := startOIDC(t, "", tc.claims)
+			s := startOIDC(t, tc.claims)
 			c := s.client(t)
 			cb := c.Get(s.startLogin(t, c))
 			if tc.email == "" {
@@ -252,7 +244,7 @@ func TestKeycloakEmailLinking(t *testing.T) {
 		{"verified email links local account", true, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := startOIDC(t, "", nil)
+			s := startOIDC(t, nil)
 			c := s.client(t)
 			user := c.Create(factories.User, func(u *models.User) {
 				u.EmailVerifiedAt = nil
@@ -277,7 +269,7 @@ func TestKeycloakEmailLinking(t *testing.T) {
 }
 
 func TestReturningSubjectKeepsIdentity(t *testing.T) {
-	s := startOIDC(t, "", nil)
+	s := startOIDC(t, nil)
 	c := s.client(t)
 	user := c.Create(factories.User, func(u *models.User) {
 		u.KeycloakID, u.PlainEmail = new("existing-sub"), new("original@example.test")
