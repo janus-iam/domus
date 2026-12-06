@@ -94,3 +94,5 @@ jobs:
           platforms: linux/arm64/v8
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.image }}-v3
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-v3
