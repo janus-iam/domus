@@ -4,7 +4,7 @@ import inertia from "@inertiajs/vite";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import laravel from "laravel-vite-plugin";
-import { defineConfig } from "vite";
+import { defaultClientConditions, defaultServerConditions, defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [
@@ -18,14 +18,19 @@ export default defineConfig({
     tailwindcss(),
   ],
   resolve: {
+    conditions: ["janus-source", ...defaultClientConditions],
     alias: {
       "@": path.resolve(import.meta.dirname, "./resources/js"),
     },
   },
+  ssr: {
+    resolve: { conditions: ["janus-source", ...defaultServerConditions] },
+    noExternal: ["@janus-iam/ui", "allo-font"],
+  },
   server: {
     host: "localhost",
     watch: {
-      ignored: ["**/storage/**", "**/target/**"],
+      ignored: ["**/storage/**"],
     },
   },
 });

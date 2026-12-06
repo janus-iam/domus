@@ -17,7 +17,7 @@ export interface SharedPageProps {
     user: DomusUser | null;
   };
   status: string | null;
-  error: string | null;
+  error: string | { status: number; message: string } | null;
   [key: string]: unknown;
 }
 

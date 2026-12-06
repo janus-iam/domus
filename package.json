@@ -1,31 +1,19 @@
 {
-  "name": "@janus-iam/domus",
+  "name": "@janus-iam/domus-go",
   "version": "3.0.0",
   "private": true,
-  "workspaces": {
-    "packages": [
-      "packages/*"
-    ],
-    "catalog": {
-      "zod": "^4.5.4",
-      "typescript": "^6.0.3",
-      "@types/bun": "^1.4.3",
-      "next-themes": "^0.4.6",
-      "sonner": "^2.0.8",
-      "tailwindcss": "^4.3.3"
-    }
-  },
   "type": "module",
+  "packageManager": "bun@1.4.5",
+  "workspaces": ["packages/config", "packages/ui"],
   "scripts": {
-    "dev": "concurrently --kill-others --names server,vite --prefix-colors blue,magenta \"bun run dev:server\" \"bun run dev:vite\"",
-    "dev:server": "cargo run -p domus",
-    "dev:vite": "vite dev",
-    "build": "vite build",
-    "test": "cargo test -p domus",
-    "check-types": "tsc --noEmit && bun run --cwd packages/ui check-types",
-    "dev:nats-event-handler": "cargo run -p nats-event-handler",
-    "build:nats-event-handler": "cargo build --release -p nats-event-handler",
-    "db:migrate": "cargo run -p domus -- migrate",
+    "dev": "concurrently --kill-others --names server,vite \"bun run dev:server\" \"bun run dev:vite\"",
+    "dev:server": "go run github.com/air-verse/air@v1.67.4",
+    "dev:queue": "go run github.com/air-verse/air@v1.67.4 -tmp_dir storage/framework/air-queue -build.args_bin queue:work",
+    "dev:vite": "bun --bun vite dev",
+    "dev:nats-event-handler": "go run ./cmd/nats-event-handler",
+    "build:nats-event-handler": "go build -o bin/nats-event-handler ./cmd/nats-event-handler",
+    "test": "go test ./...",
+    "db:migrate": "go run . migrate",
     "db:start": "docker compose up -d postgres",
     "db:watch": "docker compose up postgres",
     "db:stop": "docker compose stop postgres",
@@ -33,27 +21,32 @@
     "docker:build": "docker compose build",
     "docker:up": "docker compose up -d --build",
     "docker:up:events": "docker compose --profile events up -d --build",
-    "docker:down": "docker compose down",
+    "docker:down": "docker compose --profile events down",
     "docker:logs": "docker compose logs -f",
     "docker:logs:events": "docker compose --profile events logs -f nats keycloak nats-event-handler-alerts-event nats-event-handler-alerts-admin",
-    "check": "oxlint && oxfmt --write"
+    "build": "bun --bun vite build",
+    "build:ssr": "bun run build && bun --bun vite build --ssr",
+    "ssr": "bun bootstrap/ssr/app.js",
+    "check-types": "tsc --noEmit && bun run --cwd packages/ui check-types",
+    "types:check": "bun run check-types",
+    "check:packages": "bun scripts/check-packages.mjs",
+    "check": "oxlint resources/js packages/ui/src && bun run check-types",
+    "check:fix": "oxlint --fix resources/js packages/ui/src && oxfmt --write resources/js packages/ui/src"
   },
   "dependencies": {
     "@inertiajs/react": "^3.8.0",
-    "@inertiajs/vite": "^3.8.0",
     "@janus-iam/ui": "workspace:*",
-    "@tailwindcss/vite": "^4.3.3",
     "allo-font": "^1.0.3",
     "lucide-react": "^1.56.0",
-    "next-themes": "catalog:",
+    "next-themes": "^0.4.6",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
-    "sonner": "catalog:",
-    "zod": "catalog:"
+    "sonner": "^2.0.8"
   },
   "devDependencies": {
+    "@inertiajs/vite": "^3.8.0",
     "@janus-iam/config": "workspace:*",
-    "@types/bun": "catalog:",
+    "@tailwindcss/vite": "^4.3.3",
     "@types/node": "^26.6.5",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -62,9 +55,8 @@
     "laravel-vite-plugin": "^3.2.0",
     "oxfmt": "^0.74.0",
     "oxlint": "^1.87.0",
-    "tailwindcss": "catalog:",
-    "typescript": "catalog:",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^6.0.3",
     "vite": "^8.3.4"
-  },
-  "packageManager": "bun@1.4.4"
+  }
 }

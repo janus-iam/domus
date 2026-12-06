@@ -4,11 +4,11 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
     "moduleResolution": "bundler",
+    "customConditions": ["janus-source"],
     "types": ["vite/client", "node"],
     "noEmit": true,
     "paths": {
-      "@/*": ["./resources/js/*"],
-      "@janus-iam/ui/*": ["./packages/ui/src/*"]
+      "@/*": ["./resources/js/*"]
     }
   },
   "include": ["resources/js/**/*.ts", "resources/js/**/*.tsx", "vite.config.ts"]

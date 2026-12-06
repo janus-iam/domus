@@ -1,2 +1,2 @@
-@import "@janus-iam/ui/globals.css";
+@import "@janus-iam/ui/globals.css" source(none);
 @source "../js/**/*.{ts,tsx}";

@@ -8,8 +8,7 @@ Format Tailwind v4 / shadcn (nouveau format OKLCH).
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@source "../../../resources/js/**/*.{ts,tsx}";
-@source "../**/*.{ts,tsx}";
+@source "../components/**/*.tsx";
 
 @custom-variant dark (&:is(.dark *));
 

@@ -13,12 +13,11 @@ services:
         required: false
     environment:
       APP_URL: ${APP_URL:-http://localhost:8000}
-      DB_CONNECTION: postgres
-      DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:-password}@postgres:5432/domus
+      DATABASE_URL: &domus-db postgres://postgres:${POSTGRES_PASSWORD:-password}@postgres:5432/domus
       SERVER_HOST: 0.0.0.0
       SERVER_PORT: 8000
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/up"]
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8000/up"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -181,14 +180,21 @@ services:
     profiles: ["events"]
     build:
       context: .
-      dockerfile: crates/nats-event-handler/Containerfile
+      dockerfile: Containerfile
+      target: worker
     container_name: janus-iam-domus-nats-handler-alerts-event
+    env_file:
+      - path: .env
+        required: false
     environment:
+      DATABASE_URL: *domus-db
       KIND: ALERTS_EVENT
       NATS_URL: nats://nats:4222
     depends_on:
       nats-setup:
         condition: service_completed_successfully
+      domus:
+        condition: service_healthy
       keycloak:
         condition: service_started
     restart: unless-stopped
@@ -197,14 +203,21 @@ services:
     profiles: ["events"]
     build:
       context: .
-      dockerfile: crates/nats-event-handler/Containerfile
+      dockerfile: Containerfile
+      target: worker
     container_name: janus-iam-domus-nats-handler-alerts-admin
+    env_file:
+      - path: .env
+        required: false
     environment:
+      DATABASE_URL: *domus-db
       KIND: ALERTS_ADMIN
       NATS_URL: nats://nats:4222
     depends_on:
       nats-setup:
         condition: service_completed_successfully
+      domus:
+        condition: service_healthy
       keycloak:
         condition: service_started
     restart: unless-stopped

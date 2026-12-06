@@ -1,89 +1,63 @@
-# @janus-iam/domus (v3 — Laravel Rust)
+# Janus Domus — Laravel for Go
 
-Domus v3 migrates the web application and backend server to [Laravel for Rust](https://github.com/laravel/rust) (`laravel-rust` 0.2) with Inertia + React 19, while preserving the shared `@janus-iam/ui` Europe theme package and the standalone `crates/nats-event-handler` worker.
+The Go port of Domus v3 has two executables: the Laravel/Inertia web app at the module root, and the standalone JetStream consumer in `cmd/nats-event-handler/`. Both use `app/models` and the same Domus database. Keycloak handles sign-in; ClickHouse is a separate, read-only source for the signed-in user's Events page.
 
-## Architecture
+## Run locally
 
-- **Root** — Full-stack Laravel Rust + Inertia React 19 application
-  - Rust backend (`laravel-rust` 0.2, Axum/Tokio, SQLx PostgreSQL)
-  - Keycloak OIDC + PKCE (`S256`) supporting both public (`domus-web`) and confidential PKCE clients
-  - Parameterized ClickHouse HTTP query client strictly scoped to the signed-in user's `keycloak_id`
-  - Inertia React 19 pages (`Home`, `Dashboard`, `Events`, `Signature`, `Profile`, `Error`) using `@janus-iam/ui` and `Allo`
-  - Embedded database migrations (`database/migrations/`) and v2 backfill SQL (`database/v2-to-v3-backfill.sql`)
-- **`crates/nats-event-handler/`** — NATS JetStream alert log-sink worker (`KIND=ALERTS_EVENT|ALERTS_ADMIN`)
-- **`packages/ui/`** — Shared shadcn/ui primitives and Europe theme CSS
-- **`packages/config/`** — Shared TypeScript configuration
+Use Go 1.27+, Bun 1.4.5, and PostgreSQL (or SQLite). From this directory:
 
-## Prerequisites
-
-- Rust `>= 1.99` (tested with `1.100.1`)
-- Bun `>= 1.4`
-- PostgreSQL 19 (or `bun run db:start` via Podman Compose)
-
-## Getting Started
-
-1. Install JavaScript dependencies:
-
-```bash
-bun install
-```
-
-2. Copy the environment template and generate an application key:
-
-```bash
-cp .env.example .env
-cargo run -p domus -- key:generate
-```
-
-3. Start PostgreSQL and run migrations:
-
-```bash
-bun run db:start
-bun run db:migrate
-```
-
-4. Run the Laravel Rust server and Vite dev server:
-
-```bash
+```sh
+bun install --frozen-lockfile
+# On a new installation only:
+cp -n .env.example .env
+go run . key:generate
+docker compose up -d postgres
+go run . migrate
 bun run dev
 ```
 
-Open [http://localhost:8000](http://localhost:8000).
+Open [localhost:8000](http://localhost:8000). For SQLite, skip Compose and set `DATABASE_URL=sqlite:storage/app/domus.sqlite` in `.env`. Use a file, not `:memory:`, when the worker and server run separately.
 
-## Key Environment Variables (`.env`)
+Set `APP_URL` to the external app URL. Register its `/auth/keycloak/callback` in Keycloak. Configure `KEYCLOAK_ISSUER`, `KEYCLOAK_CLIENT_ID`, and optionally `KEYCLOAK_CLIENT_SECRET`; both public and confidential clients use PKCE. The `CLICKHOUSE_*` settings in `.env.example` select the event source. Users without a linked Keycloak subject do not query ClickHouse.
 
-- `APP_URL`, `APP_KEY` — Application URL and Laravel encryption key
-- `DATABASE_URL` — PostgreSQL connection string (`DB_CONNECTION=postgres`)
-- `KEYCLOAK_ISSUER` — Realm issuer URL (default `https://auth.getjanus.eu/realms/dev`)
-- `KEYCLOAK_CLIENT_ID` — OIDC client ID (default `domus-web`)
-- `KEYCLOAK_CLIENT_SECRET` — Optional; leave blank for a public PKCE client, or set for a confidential PKCE client
-- `KEYCLOAK_REDIRECT_URI` — Callback path or absolute URL (default `/auth/keycloak/callback`)
-- `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_DATABASE`, `CLICKHOUSE_EVENTS_TABLE`
+## Existing databases
 
-## Testing & Checks
+- **Domus v3 (Rust):** reuse the same `DATABASE_URL` and run `go run . migrate`. Go recognizes the three Rust migration names; it does not recreate users, sessions, cache or jobs. Existing profile data, Keycloak IDs and signature hashes stay in place. Keep your existing `APP_KEY` at cutover.
+- **Unmodified Laravel Go starter:** the forward migration adds the Domus fields, preserves existing accounts, and makes passwords nullable for OIDC users.
 
-Tests use an isolated in-memory SQLite database and `laravel::http::client::fake()` so no external Postgres, Keycloak, or ClickHouse instance is required:
+Identity is Laravel `users` with `keycloak_id`. This port does not adopt Better Auth’s `user` / `account` / `session` / `verification` tables.
 
-```bash
-bun run test
-bun run check-types
-bun run check
-cargo check -p nats-event-handler
+## NATS worker
+
+```sh
+KIND=ALERTS_EVENT go run ./cmd/nats-event-handler
+# Run a second process for the other stream:
+KIND=ALERTS_ADMIN go run ./cmd/nats-event-handler
 ```
 
-## Migrating Data from Domus v2
+The streams must already exist. The worker reuses the Rust durable names and starts *new* consumers at new messages. `NATS_URL`, `NATS_STREAM`, `NATS_FILTER` and `NATS_CONSUMER` override the defaults. Supply at most one authentication method: `NATS_TOKEN`, `NATS_USER` plus `NATS_PASS`, or `NATS_CREDS`.
 
-After running `./domus migrate --force` against a copy of a v2 PostgreSQL database, run [`database/v2-to-v3-backfill.sql`](database/v2-to-v3-backfill.sql) to backfill `users` (including `keycloak_id`, `plain_email`, `hash`, and `image`) from the v2 Better Auth `"user"` and `account` tables. Active v2 sessions are not migrated; users sign in again via Keycloak.
+The default handler logs and acknowledges alerts; it does not insert them into PostgreSQL or ClickHouse. Each message handler receives a Laravel database context. For example, `model.Query[models.User]().Where("keycloak_id", "=", subject).First(ctx)` reads the same `users` table the web app writes. Only the web app runs migrations. A handler should return its database error so failed work is not acknowledged.
 
-## Deployment
+## Frontend packages
 
-### Podman Compose
+The app is a private Bun workspace. `@janus-iam/ui` and `@janus-iam/config` are versioned separately in `packages/`. The app uses workspace dependencies; registry consumers use normal package versions. To check the actual publication artifacts without publishing:
 
-- Start Domus + Postgres: `bun run podman:up` (served on `http://localhost:8000`, healthcheck at `/up`)
-- Start with NATS + Keycloak/KETE + alert handlers: `bun run podman:up:events`
-- Logs: `bun run podman:logs` / `bun run podman:logs:events`
-- Stop: `bun run podman:down`
+```sh
+bun run check:packages
+```
 
-`Containerfile` builds both Vite assets and the release Rust binary into a single image and runs `./domus migrate --force` before starting the server.
+When ready to release, choose unused versions and run `bun publish` from each package directory (config first). The UI package builds JavaScript and declarations before packing. No publication is part of app builds or deployment.
 
-`crates/nats-event-handler/Containerfile` builds the alert log-sink binary. See [`crates/nats-event-handler/README.md`](crates/nats-event-handler/README.md).
+## Verify and deploy
+
+```sh
+go test ./...
+go vet ./...
+bun run check
+bun run build
+```
+
+The Go tests use isolated SQLite databases. Tests exercise separate app and worker pools, authentication, user-scoped events, profiles, and consumer delivery handling.
+
+For containers, provide a persistent `APP_KEY` in `.env`, then run `docker compose up -d --build` or `docker compose --profile events up -d --build` for NATS, stream setup, Keycloak/KETE, and both workers. The Compose project and volume names match the Rust stack so the same data can be used at cutover. The `web` image target migrates before serving; the `worker` target needs no frontend assets. Health endpoints: `/up` and `/api/health`.

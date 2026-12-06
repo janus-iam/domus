@@ -17,7 +17,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   }, [status]);
 
   useEffect(() => {
-    if (error) {
+    if (typeof error === "string" && error) {
       toast.error(error);
     }
   }, [error]);
