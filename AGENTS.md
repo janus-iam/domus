@@ -1,6 +1,6 @@
-# Laravel for Go Application
+# Domus
 
-This is a full-stack Laravel for Go application with an Inertia + React + TypeScript + Tailwind frontend.
+Domus is a full-stack Go application with an Inertia + React + TypeScript + Tailwind frontend (Laravel for Go framework).
 
 ## Project Layout
 

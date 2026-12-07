@@ -1,4 +1,3 @@
-import "allo-font";
 import "../css/app.css";
 
 import { createInertiaApp, router } from "@inertiajs/react";

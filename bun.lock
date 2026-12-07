@@ -3,11 +3,10 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "@janus-iam/domus-go",
+      "name": "@janus-iam/domus",
       "dependencies": {
         "@inertiajs/react": "^3.8.0",
         "@janus-iam/ui": "workspace:*",
-        "allo-font": "^1.0.3",
         "lucide-react": "^1.56.0",
         "next-themes": "^0.4.6",
         "react": "^19.3.0",
@@ -42,6 +41,7 @@
         "@base-ui/react": "^1.8.0",
         "@shadcn/react": "^0.3.1",
         "@tailwindcss/postcss": "^4.3.3",
+        "allo-font": "^1.0.3",
         "class-variance-authority": "^0.7.1",
         "cn": "^0.5.0",
         "lucide-react": "^1.56.0",
