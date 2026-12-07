@@ -37,7 +37,7 @@ func (l logger) fatal(err error) {
 }
 
 func textBody(msg jetstream.Msg) string {
-	// Match Rust's from_utf8_lossy, including malformed multi-byte sequences.
+	// Decode as lossy UTF-8, including malformed multi-byte sequences.
 	b, _ := unicode.UTF8.NewDecoder().Bytes(msg.Data())
 	return string(b)
 }

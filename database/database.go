@@ -14,7 +14,7 @@ import (
 
 var Drivers = []db.Driver{postgres.Driver, sqlite.Driver}
 
-// Configure also accepts the postgres/sqlite DB_CONNECTION names used by Rust.
+// Configure also accepts postgres/sqlite as DB_CONNECTION names.
 func Configure(cfg *config.Config, _ *config.Env) {
 	conn := cfg.Database.Connection
 	switch cfg.Database.Default {

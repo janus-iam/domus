@@ -7,9 +7,8 @@ import (
 )
 
 func addDomusIdentity(ctx context.Context) error {
-	// Both Laravel apps record the same three initial migration names. Rust
-	// created these columns in the original users migration; the unmodified
-	// Go starter did not. Never recreate the table (or lose existing users).
+	// Skip when Domus identity columns already exist. Never recreate the
+	// table (or lose existing users).
 	present, err := schema.HasColumn(ctx, "users", "keycloak_id")
 	if err != nil || present {
 		return err

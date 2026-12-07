@@ -5,6 +5,7 @@ or des étoiles (#FFCC00) en accent.
 Format Tailwind v4 / shadcn (nouveau format OKLCH).
 ========================================================================== */
 
+@import "allo-font";
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
