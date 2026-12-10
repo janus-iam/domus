@@ -8,7 +8,7 @@ const LINKS = [
   { href: "/dashboard", label: "Dashboard" },
   { href: "/events", label: "Events" },
   { href: "/signature", label: "Signature" },
-  { href: "/profile", label: "Profile" },
+  { href: "/picture", label: "Picture" },
 ] as const;
 
 export default function Header() {

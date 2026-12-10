@@ -44,7 +44,7 @@ func Profile(r *web.Request) *web.Response {
 		imageURL := services.From(r).Pictures.PublicURL(*user.Image)
 		user.Image = &imageURL
 	}
-	return inertia.Render("Profile", inertia.Props{"user": user})
+	return inertia.Render("Picture", inertia.Props{"user": user})
 }
 
 type profileInput struct {

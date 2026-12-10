@@ -7,11 +7,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import Layout from "@/components/layout";
 import type { DomusUser } from "@/types";
 
-interface ProfileProps {
+interface PictureProps {
   user: DomusUser;
 }
 
-export default function Profile({ user }: ProfileProps) {
+export default function Picture({ user }: PictureProps) {
   const { data, setData, patch, processing, errors } = useForm<{ image: File | null }>({
     image: null,
   });

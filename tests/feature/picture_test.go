@@ -10,7 +10,7 @@ import (
 	"app/tests"
 )
 
-func TestProfileAndSignature(t *testing.T) {
+func TestPictureAndSignature(t *testing.T) {
 	c := tests.New(t)
 	user := c.Create(factories.User, func(u *models.User) {
 		u.Hash = new("abc123")
@@ -18,7 +18,7 @@ func TestProfileAndSignature(t *testing.T) {
 	browser := c.ActingAs(&user)
 	browser.Get("/signature").AssertOK().AssertInertia("Signature").AssertProp("hash", "abc123").
 		AssertProp("signatureUrl", "https://signature.getjanus.eu/v1/abc123.svg")
-	browser.Get("/profile").AssertOK().AssertInertia("Profile").AssertProp("user.email", user.Email).
+	browser.Get("/profile").AssertOK().AssertInertia("Picture").AssertProp("user.email", user.Email).
 		AssertProp("auth.user.id", user.ID).AssertPropMissing("user.password").AssertPropMissing("auth.user.remember_token")
 
 	browser.From("/profile").Patch("/profile", nil).AssertInvalid("image")
