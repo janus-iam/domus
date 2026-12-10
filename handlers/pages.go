@@ -1,15 +1,21 @@
 package handlers
 
 import (
+	"fmt"
+	"io"
+	"strings"
+
+	"app/models"
+	"app/services"
+
 	laravel "go.laravel.com"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
-
-	"app/models"
 )
 
 func Home(*web.Request) *web.Response {
@@ -33,15 +39,20 @@ func Signature(r *web.Request) *web.Response {
 }
 
 func Profile(r *web.Request) *web.Response {
-	return inertia.Render("Profile", inertia.Props{"user": models.CurrentUser(r)})
+	user := *models.CurrentUser(r)
+	if user.Image != nil && *user.Image != "" && !strings.HasPrefix(*user.Image, "http://") && !strings.HasPrefix(*user.Image, "https://") {
+		imageURL := services.From(r).Pictures.PublicURL(*user.Image)
+		user.Image = &imageURL
+	}
+	return inertia.Render("Profile", inertia.Props{"user": user})
 }
 
 type profileInput struct {
-	Image *string `json:"image"`
+	Image *web.Upload `json:"image"`
 }
 
 func (f *profileInput) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Image, rule.URL, rule.Max(2048)))
+	return validation.For(f, rule.Field(&f.Image, rule.Required, rule.Mimes("jpg", "jpeg", "png", "gif"), rule.Max(10240)))
 }
 
 func UpdateProfile(r *web.Request) *web.Response {
@@ -49,7 +60,33 @@ func UpdateProfile(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := model.Update(r, models.CurrentUser(r), db.Values{"image": form.Image}); err != nil {
+	user := models.CurrentUser(r)
+	if user.KeycloakID == nil || *user.KeycloakID == "" {
+		return web.Abort(403)
+	}
+	file, err := form.Image.Open()
+	if err != nil {
+		return web.Fail(err)
+	}
+	defer file.Close()
+	original, err := io.ReadAll(io.LimitReader(file, 10<<20))
+	if err != nil {
+		return web.Fail(err)
+	}
+	resized, err := services.ResizeJPEG(original)
+	if err != nil {
+		return web.Fail(err)
+	}
+	key := fmt.Sprintf("%d.jpg", user.ID)
+	attribute := fmt.Sprintf("%s?v=%d", key, date.Now(r).UnixNano())
+	if err := services.From(r).Pictures.Store(r, key, resized); err != nil {
+		return web.Fail(err)
+	}
+	imageURL := services.From(r).Pictures.PublicURL(attribute)
+	if err := services.From(r).Keycloak.UpdatePicture(r, *user.KeycloakID, attribute); err != nil {
+		return web.Fail(err)
+	}
+	if err := model.Update(r, user, db.Values{"image": &imageURL}); err != nil {
 		return web.Fail(err)
 	}
 	return web.Back().With("status", "Profile picture updated")

@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/Nerzal/gocloak/v15"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"go.laravel.com/web"
 	"golang.org/x/oauth2"
@@ -23,10 +24,12 @@ const (
 )
 
 type Keycloak struct {
-	issuer, clientID, appURL string
-	httpClient               *http.Client
-	mu                       sync.Mutex
-	provider                 *oidc.Provider
+	issuer, clientID, appURL                   string
+	adminClientID, adminSecret, baseURL, realm string
+	adminRealm                                 string
+	httpClient                                 *http.Client
+	mu                                         sync.Mutex
+	provider                                   *oidc.Provider
 }
 
 type challenge struct {
@@ -48,13 +51,50 @@ var (
 	errUnavailable  = errors.New("Keycloak sign-in is unavailable.")
 )
 
-func NewKeycloak(issuer, clientID, appURL string) *Keycloak {
-	return &Keycloak{
-		issuer:     strings.TrimRight(issuer, "/"),
-		clientID:   clientID,
-		appURL:     strings.TrimRight(appURL, "/"),
-		httpClient: &http.Client{Timeout: 10 * time.Second},
+func NewKeycloak(issuer, clientID, appURL, adminClientID, adminSecret, adminRealm string) *Keycloak {
+	trimmedIssuer := strings.TrimRight(issuer, "/")
+	baseURL, realm := trimmedIssuer, ""
+	if index := strings.LastIndex(trimmedIssuer, "/realms/"); index >= 0 {
+		baseURL = trimmedIssuer[:index]
+		realm = strings.TrimPrefix(trimmedIssuer[index+len("/realms/"):], "/")
 	}
+	return &Keycloak{
+		issuer:        trimmedIssuer,
+		clientID:      clientID,
+		appURL:        strings.TrimRight(appURL, "/"),
+		adminClientID: adminClientID,
+		adminSecret:   adminSecret,
+		baseURL:       baseURL,
+		realm:         realm,
+		adminRealm:    strings.TrimSpace(adminRealm),
+		httpClient:    &http.Client{Timeout: 10 * time.Second},
+	}
+}
+
+func (k *Keycloak) UpdatePicture(ctx context.Context, subject, picture string) error {
+	if k.adminClientID == "" || k.adminSecret == "" || k.realm == "" {
+		return errUnavailable
+	}
+	adminRealm := k.adminRealm
+	if adminRealm == "" {
+		adminRealm = k.realm
+	}
+	client := gocloak.NewClient(k.baseURL)
+	token, err := client.GetToken(ctx, adminRealm, gocloak.TokenOptions{
+		ClientID: k.adminClientID, ClientSecret: k.adminSecret, GrantType: "client_credentials",
+	})
+	if err != nil {
+		return err
+	}
+	user, err := client.GetUserByID(ctx, token.AccessToken, k.realm, subject)
+	if err != nil {
+		return err
+	}
+	if user.Attributes == nil {
+		user.Attributes = make(map[string][]string)
+	}
+	user.Attributes["picture"] = []string{picture}
+	return client.UpdateUser(ctx, token.AccessToken, k.realm, *user)
 }
 
 func (k *Keycloak) discover(ctx context.Context) (*oidc.Provider, error) {
