@@ -3,7 +3,6 @@ package routes
 import (
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
-	"go.laravel.com/middleware"
 	"go.laravel.com/routing"
 
 	"app/handlers"
@@ -23,5 +22,5 @@ func Web(route *routing.Router, _ *config.Config) {
 		route.Patch("/profile", handlers.UpdateProfile)
 	})
 
-	route.Fallback(notFound).Without(middleware.ValidateCSRFToken{})
+	route.Fallback(notFound)
 }
