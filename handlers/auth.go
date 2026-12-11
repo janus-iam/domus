@@ -12,7 +12,7 @@ import (
 )
 
 func SignIn(r *web.Request) *web.Response {
-	location, err := services.From(r).Keycloak.AuthorizeURL(r)
+	location, err := services.From(r).KeycloakAuth.AuthorizeURL(r)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -20,7 +20,7 @@ func SignIn(r *web.Request) *web.Response {
 }
 
 func Callback(r *web.Request) *web.Response {
-	profile, logoutURL, err := services.From(r).Keycloak.Callback(r)
+	profile, logoutURL, err := services.From(r).KeycloakAuth.Callback(r)
 	if err != nil {
 		slog.WarnContext(r, "Keycloak callback failed", "reason", err.Error())
 		return web.Redirect("/").With("error", err.Error())

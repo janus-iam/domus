@@ -11,7 +11,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Nerzal/gocloak/v15"
 	"github.com/coreos/go-oidc/v3/oidc"
 	"go.laravel.com/web"
 	"golang.org/x/oauth2"
@@ -23,13 +22,13 @@ const (
 	LogoutKey    = "auth.keycloak.logout"
 )
 
-type Keycloak struct {
-	issuer, clientID, appURL                   string
-	adminClientID, adminSecret, baseURL, realm string
-	adminRealm                                 string
-	httpClient                                 *http.Client
-	mu                                         sync.Mutex
-	provider                                   *oidc.Provider
+// KeycloakAuth signs users in through the public PKCE client. It holds no
+// secret; user management goes through KeycloakAdmin instead.
+type KeycloakAuth struct {
+	issuer, clientID, appURL string
+	httpClient               *http.Client
+	mu                       sync.Mutex
+	provider                 *oidc.Provider
 }
 
 type challenge struct {
@@ -51,53 +50,16 @@ var (
 	errUnavailable  = errors.New("Keycloak sign-in is unavailable.")
 )
 
-func NewKeycloak(issuer, clientID, appURL, adminClientID, adminSecret, adminRealm string) *Keycloak {
-	trimmedIssuer := strings.TrimRight(issuer, "/")
-	baseURL, realm := trimmedIssuer, ""
-	if index := strings.LastIndex(trimmedIssuer, "/realms/"); index >= 0 {
-		baseURL = trimmedIssuer[:index]
-		realm = strings.TrimPrefix(trimmedIssuer[index+len("/realms/"):], "/")
-	}
-	return &Keycloak{
-		issuer:        trimmedIssuer,
-		clientID:      clientID,
-		appURL:        strings.TrimRight(appURL, "/"),
-		adminClientID: adminClientID,
-		adminSecret:   adminSecret,
-		baseURL:       baseURL,
-		realm:         realm,
-		adminRealm:    strings.TrimSpace(adminRealm),
-		httpClient:    &http.Client{Timeout: 10 * time.Second},
+func NewKeycloakAuth(issuer, clientID, appURL string) *KeycloakAuth {
+	return &KeycloakAuth{
+		issuer:     strings.TrimRight(issuer, "/"),
+		clientID:   clientID,
+		appURL:     strings.TrimRight(appURL, "/"),
+		httpClient: &http.Client{Timeout: 10 * time.Second},
 	}
 }
 
-func (k *Keycloak) UpdatePicture(ctx context.Context, subject, picture string) error {
-	if k.adminClientID == "" || k.adminSecret == "" || k.realm == "" {
-		return errUnavailable
-	}
-	adminRealm := k.adminRealm
-	if adminRealm == "" {
-		adminRealm = k.realm
-	}
-	client := gocloak.NewClient(k.baseURL)
-	token, err := client.GetToken(ctx, adminRealm, gocloak.TokenOptions{
-		ClientID: k.adminClientID, ClientSecret: k.adminSecret, GrantType: "client_credentials",
-	})
-	if err != nil {
-		return err
-	}
-	user, err := client.GetUserByID(ctx, token.AccessToken, k.realm, subject)
-	if err != nil {
-		return err
-	}
-	if user.Attributes == nil {
-		user.Attributes = make(map[string][]string)
-	}
-	user.Attributes["picture"] = []string{picture}
-	return client.UpdateUser(ctx, token.AccessToken, k.realm, *user)
-}
-
-func (k *Keycloak) discover(ctx context.Context) (*oidc.Provider, error) {
+func (k *KeycloakAuth) discover(ctx context.Context) (*oidc.Provider, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if k.provider == nil {
@@ -113,7 +75,7 @@ func (k *Keycloak) discover(ctx context.Context) (*oidc.Provider, error) {
 	return k.provider, nil
 }
 
-func (k *Keycloak) oauth(p *oidc.Provider) oauth2.Config {
+func (k *KeycloakAuth) oauth(p *oidc.Provider) oauth2.Config {
 	ep := p.Endpoint()
 	ep.AuthStyle = oauth2.AuthStyleInParams // public client; PKCE, no client_secret
 	return oauth2.Config{
@@ -126,7 +88,7 @@ func (k *Keycloak) oauth(p *oidc.Provider) oauth2.Config {
 	}
 }
 
-func (k *Keycloak) AuthorizeURL(r *web.Request) (string, error) {
+func (k *KeycloakAuth) AuthorizeURL(r *web.Request) (string, error) {
 	ctx := oidc.ClientContext(r.Context(), k.httpClient)
 	p, err := k.discover(ctx)
 	if err != nil {
@@ -143,7 +105,7 @@ func (k *Keycloak) AuthorizeURL(r *web.Request) (string, error) {
 
 // Callback only returns messages suitable for display. In particular, never
 // flash a token response body, a provider's error_description or its claims.
-func (k *Keycloak) Callback(r *web.Request) (KeycloakProfile, string, error) {
+func (k *KeycloakAuth) Callback(r *web.Request) (KeycloakProfile, string, error) {
 	c, ok := r.Session().Pull[challenge](challengeKey)
 	q := r.URL.Query()
 	// Prefer the IdP's cancelled/denied signal when the browser still returned
@@ -236,7 +198,7 @@ func (c oidcClaims) profile() KeycloakProfile {
 	}
 }
 
-func (k *Keycloak) logoutURL(p *oidc.Provider, idToken string) string {
+func (k *KeycloakAuth) logoutURL(p *oidc.Provider, idToken string) string {
 	var metadata struct {
 		EndSession string `json:"end_session_endpoint"`
 	}

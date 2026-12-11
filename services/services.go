@@ -8,17 +8,22 @@ import (
 )
 
 type Services struct {
-	Keycloak   *Keycloak
-	Pictures   *Pictures
-	ClickHouse ClickHouse
+	KeycloakAuth  *KeycloakAuth
+	KeycloakAdmin *KeycloakAdmin
+	Pictures      *Pictures
+	ClickHouse    ClickHouse
 }
 
 func New(env *config.Env, _ *laravel.App) Services {
+	issuer := env.String("KEYCLOAK_ISSUER", "https://auth.getjanus.eu/realms/dev")
 	return Services{
-		Keycloak: NewKeycloak(
-			env.String("KEYCLOAK_ISSUER", "https://auth.getjanus.eu/realms/dev"),
+		KeycloakAuth: NewKeycloakAuth(
+			issuer,
 			env.String("KEYCLOAK_CLIENT_ID", "domus-web"),
 			env.String("APP_URL", "http://localhost"),
+		),
+		KeycloakAdmin: NewKeycloakAdmin(
+			issuer,
 			env.String("KEYCLOAK_ADMIN_CLIENT_ID", ""),
 			env.String("KEYCLOAK_ADMIN_CLIENT_SECRET", ""),
 			env.String("KEYCLOAK_ADMIN_REALM", ""),

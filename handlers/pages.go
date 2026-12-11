@@ -83,7 +83,7 @@ func UpdateProfile(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	imageURL := services.From(r).Pictures.PublicURL(attribute)
-	if err := services.From(r).Keycloak.UpdatePicture(r, *user.KeycloakID, attribute); err != nil {
+	if err := services.From(r).KeycloakAdmin.UpdatePicture(r, *user.KeycloakID, attribute); err != nil {
 		return web.Fail(err)
 	}
 	if err := model.Update(r, user, db.Values{"image": &imageURL}); err != nil {
