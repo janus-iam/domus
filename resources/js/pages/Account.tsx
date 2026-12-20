@@ -9,6 +9,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@janus-iam/ui/components/alert-dialog";
+import { Badge } from "@janus-iam/ui/components/badge";
 import { Button } from "@janus-iam/ui/components/button";
 import { Card, CardContent, CardHeader } from "@janus-iam/ui/components/card";
 import { Checkbox } from "@janus-iam/ui/components/checkbox";
@@ -102,9 +103,15 @@ interface AccountProps {
   disabledReasons: Record<Action, string>;
   credentials: { id: string; type: string; label: string }[];
   plainEmail: string;
+  signInStatus: Partial<Record<Action, string>> | null;
 }
 
-export default function Account({ disabledReasons, credentials, plainEmail }: AccountProps) {
+export default function Account({
+  disabledReasons,
+  credentials,
+  plainEmail,
+  signInStatus,
+}: AccountProps) {
   const { accountNotice } = usePage().flash;
   const [pending, setPending] = useState<Action | null>(null);
   const [skip, setSkip] = useState<Partial<Record<Action, boolean>>>({});
@@ -200,6 +207,9 @@ export default function Account({ disabledReasons, credentials, plainEmail }: Ac
                     >
                       <div className="min-w-0 space-y-1">
                         <h3 className="text-sm font-medium">{name}</h3>
+                        {signInStatus?.[action] ? (
+                          <Badge variant="outline">{signInStatus[action]}</Badge>
+                        ) : null}
                         <p
                           id={`${action}-description`}
                           className="text-muted-foreground text-pretty"

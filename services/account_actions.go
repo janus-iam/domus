@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -45,7 +46,7 @@ type CredentialOption struct {
 	Label string `json:"label"`
 }
 
-func (k *KeycloakAdmin) AccountOptions(ctx context.Context, subject string) (map[string]string, []CredentialOption, string) {
+func (k *KeycloakAdmin) AccountOptions(ctx context.Context, subject string) (map[string]string, []CredentialOption, string, map[string]string) {
 	s := k.account(ctx, subject, true)
 	reasons := make(map[string]string)
 	for _, id := range accountActions {
@@ -59,7 +60,35 @@ func (k *KeycloakAdmin) AccountOptions(ctx context.Context, subject string) (map
 			}
 		}
 	}
-	return reasons, options, s.User.plainEmail()
+	return reasons, options, s.User.plainEmail(), s.signInStatus()
+}
+
+func (s accountSnapshot) signInStatus() map[string]string {
+	if s.Credentials == nil {
+		return map[string]string{}
+	}
+	counts := map[string]int{}
+	for _, c := range s.Credentials {
+		counts[c.Type]++
+	}
+	return map[string]string{
+		"UPDATE_PASSWORD":                countStatus(counts["password"], "No password is set.", "A password is already set.", "passwords are already set."),
+		"CONFIGURE_TOTP":                 countStatus(counts["otp"], "No authenticator app is set up.", "An authenticator app is already set up.", "authenticator apps are already set up."),
+		"CONFIGURE_RECOVERY_AUTHN_CODES": countStatus(counts["recovery-authn-codes"], "No recovery codes are generated.", "Recovery codes are already generated.", "sets of recovery codes are already generated."),
+		"webauthn-register":              countStatus(counts["webauthn"], "No security key is registered.", "A security key is already registered.", "security keys are already registered."),
+		"webauthn-register-passwordless": countStatus(counts["webauthn-passwordless"], "No passkey is registered.", "A passkey is already registered.", "passkeys are already registered."),
+	}
+}
+
+func countStatus(n int, none, one, many string) string {
+	switch n {
+	case 0:
+		return none
+	case 1:
+		return one
+	default:
+		return fmt.Sprintf("%d %s", n, many)
+	}
 }
 
 func (s accountSnapshot) disabledReason(id string) string {

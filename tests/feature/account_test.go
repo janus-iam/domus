@@ -162,6 +162,10 @@ func TestAccountOptionsAndGuardrails(t *testing.T) {
 		AssertProp("disabledReasons.UPDATE_PROFILE", "").
 		AssertProp("disabledReasons.UPDATE_EMAIL", "").
 		AssertProp("plainEmail", "alice@example.test").
+		AssertProp("signInStatus.UPDATE_PASSWORD", "A password is already set.").
+		AssertProp("signInStatus.webauthn-register", "A security key is already registered.").
+		AssertProp("signInStatus.webauthn-register-passwordless", "No passkey is registered.").
+		AssertProp("signInStatus.CONFIGURE_TOTP", "No authenticator app is set up.").
 		AssertProp("disabledReasons.delete_account", "Domus could not confirm permission to delete your account.").
 		AssertProp("credentials.0.id", "key-1").AssertPropMissing("credentials.1").
 		AssertDontSee("password-id").AssertDontSee("sensitive").AssertDontSee("admin-token").AssertDontSee("fixture-secret")
@@ -187,8 +191,11 @@ func TestAccountOptionsAndGuardrails(t *testing.T) {
 	for _, id := range []string{"someone-elses-key", "password-id"} {
 		c.Post("/account/actions", url.Values{"action": {"delete_credential"}, "credentialId": {id}, "confirmed": {"true"}}).AssertNotFound()
 	}
+	f.credentials = append(f.credentials, map[string]any{"id": "passkey", "type": "webauthn-passwordless", "userLabel": "Phone"})
+	c.Get("/account").AssertProp("signInStatus.webauthn-register-passwordless", "A passkey is already registered.")
 	f.credentials = nil
-	c.Get("/account").AssertProp("disabledReasons.UPDATE_PASSWORD", "Domus could not read your credentials.")
+	c.Get("/account").AssertProp("disabledReasons.UPDATE_PASSWORD", "Domus could not read your credentials.").
+		AssertPropMissing("signInStatus.webauthn-register-passwordless")
 	f.user["id"] = "different"
 	c.Get("/account").AssertProp("disabledReasons.UPDATE_PROFILE", "Domus could not check availability with Keycloak.")
 }
