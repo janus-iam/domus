@@ -87,7 +87,7 @@ services:
 
   keycloak-db:
     profiles: ["events"]
-    image: postgres:18
+    image: postgres:19
     container_name: janus-iam-domus-keycloak-db
     environment:
       POSTGRES_DB: keycloak
