@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/coreos/go-oidc/v3/oidc"
+	"go.laravel.com/date"
 	"go.laravel.com/web"
 	"golang.org/x/oauth2"
 )
@@ -88,16 +89,24 @@ func (k *KeycloakAuth) oauth(p *oidc.Provider) oauth2.Config {
 	}
 }
 
+func newChallenge(ctx context.Context) challenge {
+	return challenge{
+		State: rand.Text(), Nonce: rand.Text(), Verifier: oauth2.GenerateVerifier(),
+		Expires: date.Now(ctx).Add(10 * time.Minute),
+	}
+}
+
+func (c challenge) valid(ctx context.Context, state string) bool {
+	return date.Now(ctx).Before(c.Expires) && subtle.ConstantTimeCompare([]byte(c.State), []byte(state)) == 1
+}
+
 func (k *KeycloakAuth) AuthorizeURL(r *web.Request) (string, error) {
 	ctx := oidc.ClientContext(r.Context(), k.httpClient)
 	p, err := k.discover(ctx)
 	if err != nil {
 		return "", errUnavailable
 	}
-	c := challenge{
-		State: rand.Text(), Nonce: rand.Text(), Verifier: oauth2.GenerateVerifier(),
-		Expires: time.Now().Add(10 * time.Minute),
-	}
+	c := newChallenge(r)
 	r.Session().Put(challengeKey, c)
 	cfg := k.oauth(p)
 	return cfg.AuthCodeURL(c.State, oidc.Nonce(c.Nonce), oauth2.S256ChallengeOption(c.Verifier)), nil
@@ -108,13 +117,11 @@ func (k *KeycloakAuth) AuthorizeURL(r *web.Request) (string, error) {
 func (k *KeycloakAuth) Callback(r *web.Request) (KeycloakProfile, string, error) {
 	c, ok := r.Session().Pull[challenge](challengeKey)
 	q := r.URL.Query()
-	// Prefer the IdP's cancelled/denied signal when the browser still returned
-	// our state, so the flash message matches what the user just did.
-	if ok && time.Now().Before(c.Expires) && subtle.ConstantTimeCompare([]byte(c.State), []byte(q.Get("state"))) == 1 && q.Get("error") != "" {
-		return KeycloakProfile{}, "", errDenied
-	}
-	if !ok || !time.Now().Before(c.Expires) || subtle.ConstantTimeCompare([]byte(c.State), []byte(q.Get("state"))) != 1 {
+	if !ok || !c.valid(r, q.Get("state")) {
 		return KeycloakProfile{}, "", errInvalidState
+	}
+	if q.Get("error") != "" {
+		return KeycloakProfile{}, "", errDenied
 	}
 	if q.Get("code") == "" {
 		return KeycloakProfile{}, "", errMissingCode
@@ -124,24 +131,9 @@ func (k *KeycloakAuth) Callback(r *web.Request) (KeycloakProfile, string, error)
 	if err != nil {
 		return KeycloakProfile{}, "", errUnavailable
 	}
-	cfg := k.oauth(p)
-	token, err := cfg.Exchange(ctx, q.Get("code"), oauth2.VerifierOption(c.Verifier))
-	if err != nil {
-		return KeycloakProfile{}, "", errSignIn
-	}
-	rawID, _ := token.Extra("id_token").(string)
-	id, err := p.Verifier(&oidc.Config{ClientID: k.clientID}).Verify(ctx, rawID)
-	if err != nil || id.Subject == "" || id.Nonce != c.Nonce ||
-		(id.AccessTokenHash != "" && id.VerifyAccessToken(token.AccessToken) != nil) {
-		return KeycloakProfile{}, "", errSignIn
-	}
-	var claims struct {
-		oidcClaims
-		AuthorizedParty string `json:"azp"`
-	}
-	if err := id.Claims(&claims); err != nil ||
-		(claims.AuthorizedParty != "" && claims.AuthorizedParty != k.clientID) ||
-		(len(id.Audience) > 1 && claims.AuthorizedParty == "") {
+	token, id, err := k.exchange(ctx, p, k.oauth(p), c, q.Get("code"))
+	var claims oidcClaims
+	if err != nil || id.Claims(&claims) != nil {
 		return KeycloakProfile{}, "", errSignIn
 	}
 	if p.UserInfoEndpoint() != "" {
@@ -154,7 +146,7 @@ func (k *KeycloakAuth) Callback(r *web.Request) (KeycloakProfile, string, error)
 		if info.Email != "" && !strings.EqualFold(info.Email, claims.Email) {
 			claims.EmailVerified = false
 		}
-		if err := info.Claims(&claims.oidcClaims); err != nil {
+		if err := info.Claims(&claims); err != nil {
 			return KeycloakProfile{}, "", errSignIn
 		}
 	}
@@ -162,7 +154,30 @@ func (k *KeycloakAuth) Callback(r *web.Request) (KeycloakProfile, string, error)
 	if profile.Subject == "" {
 		return KeycloakProfile{}, "", errSignIn
 	}
+	rawID, _ := token.Extra("id_token").(string)
 	return profile, k.logoutURL(p, rawID), nil
+}
+
+func (k *KeycloakAuth) exchange(ctx context.Context, p *oidc.Provider, cfg oauth2.Config, c challenge, code string) (*oauth2.Token, *oidc.IDToken, error) {
+	token, err := cfg.Exchange(ctx, code, oauth2.VerifierOption(c.Verifier))
+	if err != nil {
+		return nil, nil, errSignIn
+	}
+	rawID, _ := token.Extra("id_token").(string)
+	id, err := p.Verifier(&oidc.Config{ClientID: k.clientID}).Verify(ctx, rawID)
+	if err != nil || id.Subject == "" || id.Nonce != c.Nonce ||
+		(id.AccessTokenHash != "" && id.VerifyAccessToken(token.AccessToken) != nil) {
+		return nil, nil, errSignIn
+	}
+	var claims struct {
+		AuthorizedParty string `json:"azp"`
+	}
+	if err := id.Claims(&claims); err != nil ||
+		(claims.AuthorizedParty != "" && claims.AuthorizedParty != k.clientID) ||
+		(len(id.Audience) > 1 && claims.AuthorizedParty == "") {
+		return nil, nil, errSignIn
+	}
+	return token, id, nil
 }
 
 type oidcClaims struct {

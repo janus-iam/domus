@@ -20,6 +20,16 @@ Open [localhost:8000](http://localhost:8000). For SQLite, skip Compose and set `
 
 Set `APP_URL` to the external app URL. Register its `/auth/keycloak/callback` in Keycloak. Configure `KEYCLOAK_ISSUER` and `KEYCLOAK_CLIENT_ID` for a public client (PKCE). Profile picture updates use a separate confidential service account (`KEYCLOAK_ADMIN_CLIENT_ID`, `KEYCLOAK_ADMIN_CLIENT_SECRET`, optional `KEYCLOAK_ADMIN_REALM` when it lives outside the issuer's realm). The `CLICKHOUSE_*` settings in `.env.example` select the event source. Users without a linked Keycloak subject do not query ClickHouse.
 
+## Account & security
+
+Register **`<APP_URL>/account/actions/callback`** as an additional exact redirect URI on the same public client. Keep the login callback above. Use HTTPS outside local development and a server-side session store. `/account` uses a separate, single-use, ten-minute PKCE challenge; starting a second action replaces the first.
+
+The confidential client needs read access to users and their credentials (`view-users`) and required actions (`query-users` or `view-realm`). Changing the real mailbox also needs `manage-users`, because Janus stores that address in `plain_email` and the proxy `email` stays administrator-managed. To offer account deletion it must also be able to look up the `account` client and read the user's effective client roles. The **user** needs `account:delete-account`. Missing permissions or unavailable providers disable the affected controls. Account actions never write through the Admin API; the email form is the only Admin API write on this page.
+
+Domus checks enabled provider IDs and aliases on display and again on submission. In Keycloak 26.8.3, `VERIFY_PROFILE`, `TERMS_AND_CONDITIONS` and `update_user_locale` do not support app initiation. Janus allows only English and user edits to first and last name. Review these restrictions when upgrading Keycloak or changing the realm.
+
+Keycloak owns the forms and may ask for fresh authentication. Domus only reports observed changes to names, email verification or credential metadata after verifying the OIDC response and subject. Missing evidence, cancellations and skipped registrations are not proof of a change. Successful account deletion ends on Keycloak's own page, so Domus signs out this browser before handing off, even if the user cancels. It does not delete the local user row or claim deletion from a redirect.
+
 ## Existing databases
 
 If you already have a Domus database, point `DATABASE_URL` at it and run `go run . migrate`. Migrations are additive: they preserve users, sessions, cache, and jobs, and only add missing Domus identity columns when needed. Keep a stable `APP_KEY` across deploys.

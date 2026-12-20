@@ -25,6 +25,7 @@ import (
 
 type oidcServer struct {
 	issuer, challenge, nonce string
+	redirectURI              string
 	userInfo                 map[string]any
 	tokenStatus              int
 	tokenBody                string
@@ -41,7 +42,7 @@ func startOIDC(t *testing.T, userInfo map[string]any) *oidcServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &oidcServer{userInfo: userInfo, tokenStatus: http.StatusOK}
+	s := &oidcServer{userInfo: userInfo, tokenStatus: http.StatusOK, redirectURI: "https://domus.test/auth/keycloak/callback"}
 	mux := http.NewServeMux()
 	send := func(w http.ResponseWriter, v any) {
 		w.Header().Set("Content-Type", "application/json")
@@ -66,7 +67,7 @@ func startOIDC(t *testing.T, userInfo map[string]any) *oidcServer {
 			return
 		}
 		if r.FormValue("client_id") != "domus-web" || r.FormValue("code") != "auth-code" ||
-			r.FormValue("redirect_uri") != "https://domus.test/auth/keycloak/callback" ||
+			r.FormValue("redirect_uri") != s.redirectURI ||
 			oauth2.S256ChallengeFromVerifier(r.FormValue("code_verifier")) != s.challenge ||
 			r.FormValue("client_secret") != "" {
 			http.Error(w, "invalid PKCE exchange", http.StatusBadRequest)

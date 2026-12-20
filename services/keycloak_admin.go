@@ -137,6 +137,34 @@ func (k *KeycloakAdmin) clientToken(ctx context.Context) (*gocloak.GoCloak, *goc
 	return client, token, nil
 }
 
+func (k *KeycloakAdmin) UpdatePlainEmail(ctx context.Context, subject, email string) error {
+	if k.clientID == "" || k.clientSecret == "" || k.realm == "" {
+		return errUnavailable
+	}
+	client := gocloak.NewClient(k.baseURL)
+	token, err := client.GetToken(ctx, k.tokenRealm, gocloak.TokenOptions{
+		ClientID: k.clientID, ClientSecret: k.clientSecret, GrantType: "client_credentials",
+	})
+	if err != nil {
+		return fmt.Errorf("get Keycloak admin token: %w", err)
+	}
+	user, err := client.GetUserByID(ctx, token.AccessToken, k.realm, subject)
+	if err != nil {
+		return fmt.Errorf("get Keycloak user %q: %w", subject, err)
+	}
+	if user.ID == nil || *user.ID != subject {
+		return fmt.Errorf("Keycloak user %q did not match the signed-in subject", subject)
+	}
+	if user.Attributes == nil {
+		user.Attributes = make(map[string][]string)
+	}
+	user.Attributes["plain_email"] = []string{email}
+	if err := client.UpdateUser(ctx, token.AccessToken, k.realm, *user); err != nil {
+		return fmt.Errorf("update Keycloak user %q: %w", subject, err)
+	}
+	return nil
+}
+
 func (k *KeycloakAdmin) ProxyCreatedUserEmail(ctx context.Context, subject, hashSecret, proxyDomain string) error {
 	if k.clientID == "" || k.clientSecret == "" || k.realm == "" {
 		return errUnavailable

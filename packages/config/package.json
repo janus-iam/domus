@@ -1,6 +1,6 @@
 {
   "name": "@janus-iam/config",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Shared strict TypeScript configuration for Janus projects",
   "license": "MIT",
   "homepage": "https://github.com/janus-iam/domus/tree/v4/packages/config",

@@ -1,6 +1,6 @@
 {
   "name": "@janus-iam/ui",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Janus React components, Allo typeface, and Europe theme for Tailwind CSS",
   "license": "MIT",
   "homepage": "https://github.com/janus-iam/domus/tree/v4/packages/ui",
