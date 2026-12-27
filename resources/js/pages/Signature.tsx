@@ -7,6 +7,7 @@ import {
   CardTitle,
 } from "@janus-iam/ui/components/card";
 import { Empty, EmptyDescription, EmptyHeader } from "@janus-iam/ui/components/empty";
+import { identiconFullUrl } from "@janus-iam/ui/lib/urls";
 
 import Layout from "@/components/layout";
 
@@ -14,10 +15,11 @@ const LEARN_MORE_URL = "https://getjanus.eu/blog/security-signature-and-passkeys
 
 interface SignatureProps {
   hash: string | null;
-  signatureUrl: string | null;
 }
 
-export default function Signature({ hash, signatureUrl }: SignatureProps) {
+export default function Signature({ hash }: SignatureProps) {
+  const signatureUrl = hash ? identiconFullUrl(hash) : null;
+  const unexpectedSignatureUrl = identiconFullUrl("pistache");
   return (
     <Layout>
       <Head title="Security Signature" />
@@ -47,7 +49,7 @@ export default function Signature({ hash, signatureUrl }: SignatureProps) {
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-4">
             <img
-              src="https://signature.getjanus.eu/v1/pistache.svg"
+              src={unexpectedSignatureUrl}
               alt="Example unexpected security signature identicon"
               className="size-20 bg-background ring-1 ring-foreground/10"
             />

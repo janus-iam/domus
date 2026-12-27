@@ -17,7 +17,7 @@ func TestPictureAndSignature(t *testing.T) {
 	})
 	browser := c.ActingAs(&user)
 	browser.Get("/signature").AssertOK().AssertInertia("Signature").AssertProp("hash", "abc123").
-		AssertProp("signatureUrl", "https://signature.getjanus.eu/v1/abc123.svg")
+		AssertPropMissing("signatureUrl")
 	browser.Get("/profile").AssertOK().AssertInertia("Picture").AssertProp("user.email", user.Email).
 		AssertProp("auth.user.id", user.ID).AssertPropMissing("user.password").AssertPropMissing("auth.user.remember_token")
 
@@ -25,5 +25,10 @@ func TestPictureAndSignature(t *testing.T) {
 	c.AssertDatabaseHas("users", db.Values{"id": user.ID, "image": nil, "name": user.Name})
 
 	other := c.Create(factories.User)
-	c.ActingAs(&other).Get("/signature").AssertOK().AssertProp("signatureUrl", nil).AssertProp("hash", nil)
+	c.ActingAs(&other).Get("/signature").AssertOK().AssertProp("hash", nil).AssertPropMissing("signatureUrl")
+
+	pictured := c.Create(factories.User, func(u *models.User) {
+		u.Image = new("1.jpg")
+	})
+	c.ActingAs(&pictured).Get("/profile").AssertOK().AssertInertia("Picture").AssertProp("user.image", "1.jpg")
 }

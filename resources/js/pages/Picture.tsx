@@ -10,6 +10,7 @@ import {
 } from "@janus-iam/ui/components/card";
 import { Input } from "@janus-iam/ui/components/input";
 import { Label } from "@janus-iam/ui/components/label";
+import { photoFullUrl } from "@janus-iam/ui/lib/urls";
 import { useEffect, useState, type FormEvent } from "react";
 
 import Layout from "@/components/layout";
@@ -23,7 +24,7 @@ export default function Picture({ user }: PictureProps) {
   const { data, setData, patch, processing, errors } = useForm<{ image: File | null }>({
     image: null,
   });
-  const [preview, setPreview] = useState(user.image ?? "");
+  const [preview, setPreview] = useState(user.image ? photoFullUrl(user.image) : "");
 
   useEffect(() => {
     if (!data.image) return;

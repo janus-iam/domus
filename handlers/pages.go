@@ -3,7 +3,6 @@ package handlers
 import (
 	"fmt"
 	"io"
-	"strings"
 
 	"app/models"
 	"app/services"
@@ -29,22 +28,11 @@ func Dashboard(r *web.Request) *web.Response {
 }
 
 func Signature(r *web.Request) *web.Response {
-	hash := models.CurrentUser(r).Hash
-	var signatureURL *string
-	if hash != nil && *hash != "" {
-		u := "https://signature.getjanus.eu/v1/" + *hash + ".svg"
-		signatureURL = &u
-	}
-	return inertia.Render("Signature", inertia.Props{"hash": hash, "signatureUrl": signatureURL})
+	return inertia.Render("Signature", inertia.Props{"hash": models.CurrentUser(r).Hash})
 }
 
 func Profile(r *web.Request) *web.Response {
-	user := *models.CurrentUser(r)
-	if user.Image != nil && *user.Image != "" && !strings.HasPrefix(*user.Image, "http://") && !strings.HasPrefix(*user.Image, "https://") {
-		imageURL := services.From(r).Pictures.PublicURL(*user.Image)
-		user.Image = &imageURL
-	}
-	return inertia.Render("Picture", inertia.Props{"user": user})
+	return inertia.Render("Picture", inertia.Props{"user": models.CurrentUser(r)})
 }
 
 type profileInput struct {
