@@ -28,7 +28,7 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {
-			m.Proxies = []string{"*"}
+			m.TrustedProxies = []string{"*"}
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(middleware.Inertia())
