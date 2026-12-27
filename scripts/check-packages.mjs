@@ -67,7 +67,9 @@ try {
     `${imports}
     import { Button } from "@janus-iam/ui/components/button";
     import { cn } from "@janus-iam/ui/lib/utils";
+    import { annuaire, identiconFullUrl, photoFullUrl } from "@janus-iam/ui/lib/urls";
     export const example = <Button variant="outline" className={cn("px-2")}>Test</Button>;
+    export const urls = [photoFullUrl("1.jpg"), identiconFullUrl("alice"), annuaire[0]?.href];
   `,
   );
   run("bun", ["run", "tsc", "--noEmit"]);
@@ -78,9 +80,23 @@ try {
     import { createElement } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
     import { Button } from "@janus-iam/ui/components/button";
+    import { annuaire, identiconFullUrl, photoFullUrl } from "@janus-iam/ui/lib/urls";
     import config from "@janus-iam/ui/postcss.config";
     import postcss from "postcss";
     assert.match(renderToStaticMarkup(createElement(Button, null, "Test")), /data-slot="button"/);
+    assert.equal(
+      photoFullUrl("42.jpg?v=123"),
+      "https://axqnak7nlbme.compat.objectstorage.eu-paris-1.oraclecloud.com/janus-pictures/42.jpg?v=123",
+    );
+    assert.equal(identiconFullUrl("alice"), "https://signature.getjanus.eu/v1/alice.svg");
+    assert.equal(
+      annuaire.find((link) => link.id === "domus")?.href,
+      "https://domus.getjanus.eu",
+    );
+    assert.equal(
+      annuaire.find((link) => link.id === "account")?.href,
+      "https://auth.getjanus.eu/realms/prod/account/",
+    );
     const { css } = await postcss(config.plugins).process('@import "@janus-iam/ui/globals.css";', { from: "consumer.css" });
     assert.match(css, /\\.bg-primary\\s*\\{/);
     assert.match(css, /--background:/);
