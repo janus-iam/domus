@@ -16,6 +16,7 @@ import (
 func Web(route *routing.Router, _ *config.Config) {
 	route.Get("/", handlers.Home).Name("home")
 	route.Get("/auth/keycloak/redirect", handlers.SignIn).Name("login")
+	route.Get("/auth/keycloak/register", handlers.SignUp).Name("register")
 	route.Get("/auth/keycloak/callback", handlers.Callback)
 	route.Get(services.ActionCallbackPath, account.Callback)
 

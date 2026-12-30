@@ -101,6 +101,16 @@ func (c challenge) valid(ctx context.Context, state string) bool {
 }
 
 func (k *KeycloakAuth) AuthorizeURL(r *web.Request) (string, error) {
+	return k.authorizeURL(r)
+}
+
+// RegisterURL starts the same flow as AuthorizeURL, but opens Keycloak's
+// registration form. The realm must allow user registration.
+func (k *KeycloakAuth) RegisterURL(r *web.Request) (string, error) {
+	return k.authorizeURL(r, oauth2.SetAuthURLParam("prompt", "create"))
+}
+
+func (k *KeycloakAuth) authorizeURL(r *web.Request, options ...oauth2.AuthCodeOption) (string, error) {
 	ctx := oidc.ClientContext(r.Context(), k.httpClient)
 	p, err := k.discover(ctx)
 	if err != nil {
@@ -109,7 +119,8 @@ func (k *KeycloakAuth) AuthorizeURL(r *web.Request) (string, error) {
 	c := newChallenge(r)
 	r.Session().Put(challengeKey, c)
 	cfg := k.oauth(p)
-	return cfg.AuthCodeURL(c.State, oidc.Nonce(c.Nonce), oauth2.S256ChallengeOption(c.Verifier)), nil
+	options = append(options, oidc.Nonce(c.Nonce), oauth2.S256ChallengeOption(c.Verifier))
+	return cfg.AuthCodeURL(c.State, options...), nil
 }
 
 // Callback only returns messages suitable for display. In particular, never

@@ -9,7 +9,12 @@ import AppSidebar from "@/components/app-sidebar";
 import { ThemeProvider } from "@/components/theme-provider";
 import type { SharedPageProps } from "@/types";
 
-export default function Layout({ children }: { children: ReactNode }) {
+interface LayoutProps {
+  children: ReactNode;
+  navbar?: boolean;
+}
+
+export default function Layout({ children, navbar = true }: LayoutProps) {
   const { status, error } = usePage<SharedPageProps>().props;
 
   useEffect(() => {
@@ -33,12 +38,14 @@ export default function Layout({ children }: { children: ReactNode }) {
     >
       <TooltipProvider>
         <SidebarProvider>
-          <AppSidebar />
+          {navbar && <AppSidebar />}
           <SidebarInset className="overflow-hidden">
-            <header className="flex h-12 shrink-0 items-center gap-2 border-b border-sidebar-border px-3 md:hidden">
-              <SidebarTrigger />
-              <span className="cn-font-heading text-sm font-medium">Janus Domus</span>
-            </header>
+            {navbar && (
+              <header className="flex h-12 shrink-0 items-center gap-2 border-b border-sidebar-border px-3 md:hidden">
+                <SidebarTrigger />
+                <span className="cn-font-heading text-sm font-medium">Janus Domus</span>
+              </header>
+            )}
             <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
           </SidebarInset>
         </SidebarProvider>

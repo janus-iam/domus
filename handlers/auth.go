@@ -19,6 +19,14 @@ func SignIn(r *web.Request) *web.Response {
 	return inertia.Location(location)
 }
 
+func SignUp(r *web.Request) *web.Response {
+	location, err := services.From(r).KeycloakAuth.RegisterURL(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return inertia.Location(location)
+}
+
 func Callback(r *web.Request) *web.Response {
 	profile, logoutURL, err := services.From(r).KeycloakAuth.Callback(r)
 	if err != nil {
