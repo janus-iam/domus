@@ -7,7 +7,6 @@ import (
 	"app/models"
 	"app/services"
 
-	laravel "go.laravel.com"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/inertia"
@@ -18,9 +17,7 @@ import (
 )
 
 func Home(*web.Request) *web.Response {
-	return inertia.Render("Home", inertia.Props{
-		"health": inertia.Props{"status": "connected", "framework": "Laravel Go", "version": laravel.Version},
-	})
+	return inertia.Render("Home", nil)
 }
 
 func Dashboard(r *web.Request) *web.Response {

@@ -111,7 +111,13 @@ func (s *oidcServer) client(t *testing.T) *laraveltest.Client {
 
 func (s *oidcServer) startLogin(t *testing.T, c *laraveltest.Client) string {
 	t.Helper()
-	res := c.Get("/auth/keycloak/redirect").AssertStatus(http.StatusFound)
+	path, _ := s.startAuth(t, c, "/auth/keycloak/redirect")
+	return path
+}
+
+func (s *oidcServer) startAuth(t *testing.T, c *laraveltest.Client, entry string) (string, url.Values) {
+	t.Helper()
+	res := c.Get(entry).AssertStatus(http.StatusFound)
 	location, err := url.Parse(res.Header.Get("Location"))
 	if err != nil {
 		t.Fatal(err)
@@ -131,7 +137,18 @@ func (s *oidcServer) startLogin(t *testing.T, c *laraveltest.Client) string {
 			t.Errorf("missing scope %s", scope)
 		}
 	}
-	return "/auth/keycloak/callback?code=auth-code&state=" + url.QueryEscape(q.Get("state"))
+	return "/auth/keycloak/callback?code=auth-code&state=" + url.QueryEscape(q.Get("state")), q
+}
+
+func TestKeycloakRegistration(t *testing.T) {
+	s := startOIDC(t, map[string]any{"sub": "kc-new", "username": "newcomer", "email": "new@example.test"})
+	c := s.client(t)
+	path, q := s.startAuth(t, c, "/auth/keycloak/register")
+	if q.Get("prompt") != "create" {
+		t.Fatalf("registration prompt %q", q.Get("prompt"))
+	}
+	c.Get(path).AssertRedirect("/dashboard").AssertAuthenticated()
+	c.AssertDatabaseHas("users", db.Values{"name": "newcomer", "keycloak_id": "kc-new"})
 }
 
 func TestKeycloakPKCELoginAndLogout(t *testing.T) {
