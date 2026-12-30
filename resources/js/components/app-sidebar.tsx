@@ -27,7 +27,6 @@ import UserMenu from "@/components/user-menu";
 import type { SharedPageProps } from "@/types";
 
 const LINKS = [
-  { href: "/", label: "Home", icon: Home },
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/account", label: "Account & security", icon: ShieldCheck },
   { href: "/events", label: "Events", icon: List },

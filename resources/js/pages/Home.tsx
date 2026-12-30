@@ -17,11 +17,7 @@ export default function Home() {
         </h1>
         <div className="grid gap-6">
           {!auth.user ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>Sign in to Domus</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <Button
                   type="button"
                   onClick={() => window.location.assign("/auth/keycloak/redirect")}
@@ -35,8 +31,7 @@ export default function Home() {
                 >
                   Create an account
                 </Button>
-              </CardContent>
-            </Card>
+              </div>
           ) : (
             <Card>
               <CardHeader>
