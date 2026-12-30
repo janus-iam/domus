@@ -3,8 +3,6 @@ package feature_test
 import (
 	"testing"
 
-	laravel "go.laravel.com"
-
 	"app/tests"
 )
 
@@ -12,8 +10,7 @@ func TestHomeAndProtectedPages(t *testing.T) {
 	client := tests.New(t)
 
 	client.Get("/").AssertOK().AssertInertia("Home").
-		AssertProp("health.version", laravel.Version).AssertProp("health.status", "connected").
-		AssertProp("health.framework", "Laravel Go").AssertProp("auth.user", nil).
+		AssertProp("auth.user", nil).
 		AssertProp("status", nil).AssertProp("error", nil).AssertSee(`"encryptHistory":true`)
 	for _, path := range []string{"/dashboard", "/events", "/signature", "/profile"} {
 		client.Get(path).AssertRedirect("/auth/keycloak/redirect")

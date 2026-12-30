@@ -1,21 +1,11 @@
 import { Head, Link, usePage } from "@inertiajs/react";
 import { Button } from "@janus-iam/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@janus-iam/ui/components/card";
-import { Marker, MarkerContent, MarkerIcon } from "@janus-iam/ui/components/marker";
 
 import Layout from "@/components/layout";
 import type { SharedPageProps } from "@/types";
 
-interface HomeProps {
-  health: {
-    status: string;
-    framework: string;
-    version: string;
-  };
-}
-
-export default function Home({ health }: HomeProps) {
-  const connected = health.status === "connected";
+export default function Home() {
   const { auth } = usePage<SharedPageProps>().props;
 
   return (
@@ -59,23 +49,6 @@ export default function Home({ health }: HomeProps) {
               </CardContent>
             </Card>
           )}
-          <Card>
-            <CardHeader>
-              <CardTitle>Server Status</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Marker>
-                <MarkerIcon>
-                  <span
-                    className={`block size-2 rounded-full ${connected ? "bg-green-500" : "bg-red-500"}`}
-                  />
-                </MarkerIcon>
-                <MarkerContent>
-                  {connected ? `Connected (${health.framework} ${health.version})` : "Disconnected"}
-                </MarkerContent>
-              </Marker>
-            </CardContent>
-          </Card>
         </div>
       </div>
     </Layout>
