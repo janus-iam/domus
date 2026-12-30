@@ -7,8 +7,8 @@
   "workspaces": ["packages/config", "packages/ui"],
   "scripts": {
     "dev": "concurrently --kill-others --names server,vite \"bun run dev:server\" \"bun run dev:vite\"",
-    "dev:server": "go run github.com/air-verse/air@v1.67.4",
-    "dev:queue": "go run github.com/air-verse/air@v1.67.4 -tmp_dir storage/framework/air-queue -build.args_bin queue:work",
+    "dev:server": "go run github.com/air-verse/air@v1.68.0",
+    "dev:queue": "go run github.com/air-verse/air@v1.68.0 -tmp_dir storage/framework/air-queue -build.args_bin queue:work",
     "dev:vite": "bun --bun vite dev",
     "dev:nats-event-handler": "go run ./cmd/nats-event-handler",
     "build:nats-event-handler": "go build -o bin/nats-event-handler ./cmd/nats-event-handler",
@@ -36,7 +36,7 @@
   "dependencies": {
     "@inertiajs/react": "^3.12.0",
     "@janus-iam/ui": "workspace:*",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.97.0",
     "next-themes": "^0.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -49,13 +49,13 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "concurrently": "^10.1.0",
-    "laravel-vite-plugin": "^3.2.1",
-    "oxfmt": "^0.84.0",
-    "oxlint": "^1.98.0",
+    "laravel-vite-plugin": "^3.2.2",
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.6"
   }
 }

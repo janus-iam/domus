@@ -35,7 +35,7 @@ jobs:
         run: bun run check:packages
 
       - name: Install broker for the JetStream integration test
-        run: go install github.com/nats-io/nats-server/v2@v2.15.3
+        run: go install github.com/nats-io/nats-server/v2@v2.15.4
 
       - name: Run Go test suite
         run: go test ./...
