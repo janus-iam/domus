@@ -13,25 +13,25 @@ export default function Home() {
       <Head title="Home" />
       <div className="container mx-auto max-w-3xl space-y-8 px-4 py-8">
         <h1 className="cn-font-heading text-5xl font-semibold tracking-tight text-balance">
-          Domus
+          Manage your Janus Account
         </h1>
         <div className="grid gap-6">
           {!auth.user ? (
-              <div className="flex flex-wrap items-center gap-3">
-                <Button
-                  type="button"
-                  onClick={() => window.location.assign("/auth/keycloak/redirect")}
-                >
-                  Sign in with Keycloak
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => window.location.assign("/auth/keycloak/register")}
-                >
-                  Create an account
-                </Button>
-              </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                onClick={() => window.location.assign("/auth/keycloak/redirect")}
+              >
+                Sign with Janus
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => window.location.assign("/auth/keycloak/register")}
+              >
+                Create a Janus account
+              </Button>
+            </div>
           ) : (
             <Card>
               <CardHeader>

@@ -14,7 +14,6 @@ import {
 } from "@janus-iam/ui/components/sidebar";
 import {
   Fingerprint,
-  Home,
   Image,
   LayoutDashboard,
   List,
@@ -66,8 +65,7 @@ export default function AppSidebar() {
             <SidebarMenu>
               {LINKS.map(({ href, label, icon: Icon }) => {
                 if (href === "/account" && !props.auth?.user) return null;
-                const isActive =
-                  href === "/" ? url === "/" : url === href || url.startsWith(`${href}/`);
+                const isActive = url === href || url.startsWith(`${href}/`);
 
                 return (
                   <SidebarMenuItem key={href}>
